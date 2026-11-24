@@ -1,0 +1,1168 @@
+{
+  "version": "0.6.0",
+  "notes": [
+    "[명세 반영 2026-10-05] 2단계 사고 유형 판정 전용 룰 (명세 4.2~4.5).",
+    "1단계 위험 태그·행동·경고는 app/services/first_response.py, prohibition_rules.py 로 옮겼다.",
+    "질문은 판단이 아니라 관찰을 묻고, 과실은 조건별로만 안내한다. 수치는 출처가 확인된 것만 넣는다.",
+    "other_party 는 1단계 답을 이어받는다. 사고 장소는 1단계에서 묻지 않으므로 T1에서 묻는다 (기존 사고장소 값이 오면 이어받음). [피드백 반영]",
+    "[2026-10-17] 판정 질문 T9~T12 추가(교차로 직진 여부, 주차장 내 차 역할·출차 방향, 진로변경 차 앞뒤), 유형별 사실 질문 보강. 수치는 data/precedent_cases.json 도표에 있는 것만 넣고, 없는 것은 '기준 확인 중'.",
+    "유형의 position_from 은 위치별 조언(position_advice)을 고를 답의 id다. 없으면 my_position.",
+    "[2026-10-17 저녁] 과실 수치를 포털 도표 원문(505, 차41-1, 차43-2, 차43-3, 차12-1·12-2, 차32-1, 차51-1)과 맞췄다. rag_category 는 data/precedent_cases.json 의 accident_type 값과 같다.",
+    "[2026-10-31] 중앙선 없는 도로 유형은 일반 도로(또는 장소 모름)에서만. 교차로·고속도로에서 마주 오던 차는 T7을 묻지 않고 판정 어려움 (교차로는 대부분 직진 대 좌회전, 고속도로는 역주행이라 다른 도표)."
+  ],
+  "option_sets": {
+    "yn_unknown": [
+      {
+        "value": "yes",
+        "label": "예"
+      },
+      {
+        "value": "no",
+        "label": "아니오"
+      },
+      {
+        "value": "unknown",
+        "label": "모르겠어요"
+      }
+    ]
+  },
+  "carried": [
+    "other_party",
+    "place"
+  ],
+  "questions": [
+    {
+      "id": "place",
+      "code": "T1",
+      "text": "사고가 난 곳은 어디인가요?",
+      "options": [
+        {
+          "value": "highway",
+          "label": "고속도로·자동차전용도로"
+        },
+        {
+          "value": "road",
+          "label": "일반 도로 (교차로 아님)"
+        },
+        {
+          "value": "intersection",
+          "label": "교차로 안"
+        },
+        {
+          "value": "parking_lot",
+          "label": "주차장"
+        },
+        {
+          "value": "unknown",
+          "label": "모르겠어요"
+        }
+      ]
+    },
+    {
+      "id": "signal",
+      "code": "T2",
+      "text": "그 교차로에 신호등이 있었나요?",
+      "show_if": {
+        "q": "place",
+        "eq": "intersection"
+      },
+      "options": [
+        {
+          "value": "yes",
+          "label": "있었다"
+        },
+        {
+          "value": "no",
+          "label": "없었다"
+        },
+        {
+          "value": "unknown",
+          "label": "모르겠어요"
+        }
+      ]
+    },
+    {
+      "id": "direction",
+      "code": "T3",
+      "text": "부딪히기 직전 두 차는 어떻게 움직이고 있었나요?",
+      "show_if": {
+        "not": {
+          "q": "place",
+          "eq": "parking_lot"
+        }
+      },
+      "options": [
+        {
+          "value": "same",
+          "label": "같은 방향으로 가고 있었다"
+        },
+        {
+          "value": "opposite",
+          "label": "서로 마주 보고 오고 있었다"
+        },
+        {
+          "value": "crossing",
+          "label": "서로 다른 길에서 와서 만났다"
+        },
+        {
+          "value": "unknown",
+          "label": "모르겠어요"
+        }
+      ]
+    },
+    {
+      "id": "both_straight",
+      "code": "T9",
+      "text": "두 차 모두 직진하고 있었나요?",
+      "show_if": {
+        "all": [
+          {
+            "q": "place",
+            "eq": "intersection"
+          },
+          {
+            "q": "signal",
+            "eq": "no"
+          },
+          {
+            "q": "direction",
+            "eq": "crossing"
+          }
+        ]
+      },
+      "options": [
+        {
+          "value": "yes",
+          "label": "두 차 모두 직진했다"
+        },
+        {
+          "value": "no",
+          "label": "한 차라도 좌회전·우회전하고 있었다"
+        },
+        {
+          "value": "unknown",
+          "label": "모르겠어요"
+        }
+      ]
+    },
+    {
+      "id": "collision",
+      "code": "T4",
+      "text": "어떻게 부딪혔나요?",
+      "show_if": {
+        "q": "direction",
+        "eq": "same"
+      },
+      "options": [
+        {
+          "value": "rear",
+          "label": "한 차가 다른 차의 뒤를 받았다"
+        },
+        {
+          "value": "lane_change",
+          "label": "한 차가 차로를 바꾸다 부딪혔다"
+        },
+        {
+          "value": "both_lane_change",
+          "label": "양옆 차로의 두 차가 동시에 같은 차로로 들어가다 부딪혔다"
+        },
+        {
+          "value": "unknown",
+          "label": "모르겠어요"
+        }
+      ]
+    },
+    {
+      "id": "my_position",
+      "code": "T5",
+      "text": "내 차는 앞차였나요, 뒤차였나요?",
+      "show_if": {
+        "q": "collision",
+        "eq": "rear"
+      },
+      "options": [
+        {
+          "value": "front",
+          "label": "앞차 (뒤에서 받혔다)"
+        },
+        {
+          "value": "back",
+          "label": "뒤차 (앞차를 받았다)"
+        }
+      ]
+    },
+    {
+      "id": "lane_changer",
+      "code": "T6",
+      "text": "차로를 바꾼 차는 어느 쪽이었나요?",
+      "show_if": {
+        "q": "collision",
+        "eq": "lane_change"
+      },
+      "options": [
+        {
+          "value": "me",
+          "label": "내 차"
+        },
+        {
+          "value": "other",
+          "label": "상대 차"
+        },
+        {
+          "value": "unknown",
+          "label": "모르겠어요"
+        }
+      ]
+    },
+    {
+      "id": "changer_was_ahead",
+      "code": "T12",
+      "text": "차로를 바꾼 차가 상대 차보다 앞서 있었나요?",
+      "show_if": {
+        "q": "collision",
+        "eq": "lane_change"
+      },
+      "options": [
+        {
+          "value": "yes",
+          "label": "앞서 있었다 (앞차가 옆 차로로 들어왔다)"
+        },
+        {
+          "value": "no",
+          "label": "뒤에 있었다 (뒤에서 오다 옆 차로로 들어가며 부딪혔다)"
+        },
+        {
+          "value": "unknown",
+          "label": "모르겠어요"
+        }
+      ]
+    },
+    {
+      "id": "center_line",
+      "code": "T7",
+      "text": "그 도로에 중앙선이 그려져 있었나요?",
+      "show_if": {
+        "all": [
+          {
+            "q": "direction",
+            "eq": "opposite"
+          },
+          {
+            "q": "place",
+            "in": [
+              "road",
+              "unknown"
+            ]
+          }
+        ]
+      },
+      "options": [
+        {
+          "value": "yes",
+          "label": "있었다"
+        },
+        {
+          "value": "no",
+          "label": "없었다"
+        },
+        {
+          "value": "unknown",
+          "label": "모르겠어요"
+        }
+      ]
+    },
+    {
+      "id": "parking_situation",
+      "code": "T8",
+      "text": "주차장에서 어떤 상황이었나요?",
+      "show_if": {
+        "q": "place",
+        "eq": "parking_lot"
+      },
+      "options": [
+        {
+          "value": "exit_vs_aisle",
+          "label": "한 차는 주차칸에서 나오고, 한 차는 통로를 지나가고 있었다"
+        },
+        {
+          "value": "other",
+          "label": "그 외 상황"
+        }
+      ]
+    },
+    {
+      "id": "parking_role",
+      "code": "T10",
+      "text": "내 차는 어느 쪽이었나요?",
+      "show_if": {
+        "q": "parking_situation",
+        "eq": "exit_vs_aisle"
+      },
+      "options": [
+        {
+          "value": "exiting",
+          "label": "주차칸에서 나오던 차"
+        },
+        {
+          "value": "aisle",
+          "label": "통로를 지나가던 차"
+        }
+      ]
+    },
+    {
+      "id": "exit_direction",
+      "code": "T11",
+      "text": "주차칸에서 나온 차는 어떻게 나오고 있었나요?",
+      "show_if": {
+        "q": "parking_situation",
+        "eq": "exit_vs_aisle"
+      },
+      "options": [
+        {
+          "value": "forward",
+          "label": "앞으로 나오고 있었다 (전진 출차)"
+        },
+        {
+          "value": "backward",
+          "label": "뒤로 나오고 있었다 (후진 출차)"
+        },
+        {
+          "value": "unknown",
+          "label": "모르겠어요"
+        }
+      ]
+    }
+  ],
+  "accident_types": [
+    {
+      "id": "highway_rear_end",
+      "label": "고속도로 후방충돌",
+      "rag_category": "후방추돌",
+      "when": {
+        "all": [
+          {
+            "q": "other_party",
+            "eq": "차"
+          },
+          {
+            "q": "place",
+            "eq": "highway"
+          },
+          {
+            "q": "direction",
+            "eq": "same"
+          },
+          {
+            "q": "collision",
+            "eq": "rear"
+          }
+        ]
+      },
+      "fault_guide": {
+        "base": "달리던 두 차의 후방추돌은 기본적으로 뒤에서 받은 차의 과실 100%로 봅니다.",
+        "base_source": "과실비율 인정기준 도표 차41-1 (양 차량 주행 중 후방 추돌)",
+        "base_variants": [
+          {
+            "when": {
+              "q": "front_was_stopped",
+              "eq": "yes"
+            },
+            "base": "차로에 서 있던 앞차를 뒤차가 받은 경우, 뒤차 60 : 서 있던 앞차 40이 기본입니다.",
+            "base_source": "과실비율 인정기준 도표 505 (고속도로 차로에 서 있던 차 추돌)"
+          }
+        ],
+        "facts": [
+          {
+            "fact": "front_was_stopped",
+            "text": "앞차가 사고 직전 고장이나 다른 사고로 도로 위에 서 있었나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "달리던 차끼리의 추돌이 아니라 '서 있던 차를 받은 사고' 기준(도표 505)이 적용될 수 있어요"
+            },
+            "evidence": "앞차가 서 있던 위치 사진, 블랙박스"
+          },
+          {
+            "fact": "stopped_warning_sign",
+            "text": "서 있던 앞차 뒤에 삼각대나 불꽃신호기 같은 고장 표지가 설치되어 있었나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "서 있던 앞차 과실이 20% 줄어들 수 있어요"
+            },
+            "evidence": "고장 표지가 보이는 사진·블랙박스",
+            "show_if": {
+              "q": "front_was_stopped",
+              "eq": "yes"
+            }
+          },
+          {
+            "fact": "stopped_low_visibility",
+            "text": "밤이었거나 비·안개, 급커브 등으로 앞이 잘 안 보였나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "서 있던 앞차 과실이 10% 더해질 수 있어요"
+            },
+            "evidence": "블랙박스(시간·날씨가 보이는 구간)",
+            "show_if": {
+              "q": "front_was_stopped",
+              "eq": "yes"
+            }
+          },
+          {
+            "fact": "stopped_by_prior_accident",
+            "text": "앞차가 그 전에 다른 사고를 당해 어쩔 수 없이 서 있었나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "서 있던 앞차 과실이 10% 줄어들 수 있어요"
+            },
+            "evidence": "선행 사고 흔적 사진, 블랙박스",
+            "show_if": {
+              "q": "front_was_stopped",
+              "eq": "yes"
+            }
+          },
+          {
+            "fact": "rear_driver_careless",
+            "text": "뒤차가 과속했거나, 졸거나 휴대전화를 보는 등 앞을 제대로 안 본 정황이 있나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "뒤차 과실이 10~20% 더해질 수 있어요 (현저한·중대한 과실)"
+            },
+            "evidence": "블랙박스, 목격자 진술",
+            "show_if": {
+              "q": "front_was_stopped",
+              "eq": "yes"
+            }
+          },
+          {
+            "fact": "front_sudden_stop",
+            "text": "앞차가 별다른 이유 없이 갑자기 멈췄나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "앞차 과실이 30% 더해질 수 있어요 (일부러 멈춘 보복 운전은 이 기준이 아니에요)"
+            },
+            "evidence": "블랙박스의 앞쪽 도로 상황",
+            "show_if": {
+              "not": {
+                "q": "front_was_stopped",
+                "eq": "yes"
+              }
+            }
+          },
+          {
+            "fact": "front_brake_light_off",
+            "text": "앞차 브레이크등이 켜지지 않았나요? (고장·오염·야간 미등 꺼짐)",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "앞차 과실이 20% 더해질 수 있어요"
+            },
+            "evidence": "블랙박스, 브레이크등 작동 확인 사진",
+            "show_if": {
+              "not": {
+                "q": "front_was_stopped",
+                "eq": "yes"
+              }
+            }
+          },
+          {
+            "fact": "front_slow_or_stop",
+            "text": "앞차가 이유 없이 아주 느리게 달렸거나, 편도 3차로 이상 도로에서 이유 없이 멈췄나요? (정체 때문이면 아니오)",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "앞차 과실이 10% 더해질 수 있어요"
+            },
+            "evidence": "블랙박스의 앞차 속도·주변 정체 상황",
+            "show_if": {
+              "not": {
+                "q": "front_was_stopped",
+                "eq": "yes"
+              }
+            }
+          }
+        ]
+      },
+      "position_advice": {
+        "front": [
+          "목·허리 통증이 없어도 오늘 안에 병원 진료를 받으세요.",
+          "내가 감속하거나 멈춘 이유(앞쪽 정체, 고장 등)가 보이는 블랙박스 구간을 보존하세요."
+        ],
+        "back": [
+          "앞차가 멈춘 이유가 보이는 블랙박스 구간을 보존하세요.",
+          "앞차 브레이크등과 고장 표지(삼각대) 유무를 사진으로 남기세요."
+        ]
+      },
+      "evidence": [
+        "양쪽 차 뒤·앞 전체 사진",
+        "충돌 부위 근접 사진",
+        "정차 위치와 차로가 보이는 사진 (안전할 때만)",
+        "블랙박스 사고 전 30초 구간"
+      ],
+      "ask_insurer": [
+        "적용한 과실비율 인정기준 도표 번호가 무엇인가요?",
+        "앞차가 서 있었는지, 급정지했는지를 가감 요소로 검토했나요?"
+      ]
+    },
+    {
+      "id": "lane_change",
+      "label": "진로변경 사고",
+      "rag_category": "진로변경",
+      "when": {
+        "all": [
+          {
+            "q": "other_party",
+            "eq": "차"
+          },
+          {
+            "q": "direction",
+            "eq": "same"
+          },
+          {
+            "q": "collision",
+            "eq": "lane_change"
+          }
+        ]
+      },
+      "fault_guide": {
+        "base": "앞서가다 차로를 바꾼 차 70 : 뒤에서 직진하던 차 30이 기본입니다.",
+        "base_source": "과실비율 인정기준 도표 차43-2 (후행 직진 대 선행 진로변경)",
+        "facts": [
+          {
+            "fact": "changer_no_signal",
+            "text": "차로를 바꾼 차가 방향지시등을 켜지 않았거나 늦게 켰나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "차로를 바꾼 차의 과실이 10% 더해질 수 있어요"
+            },
+            "evidence": "블랙박스의 방향지시등 구간"
+          },
+          {
+            "fact": "changer_solid_line",
+            "text": "차로를 바꾼 곳이 실선(진로변경 금지 구간)이었나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "차로를 바꾼 차의 과실이 20% 더해질 수 있어요"
+            },
+            "evidence": "사고 지점 차선 사진"
+          },
+          {
+            "fact": "changer_sudden_close",
+            "text": "차로를 바꾼 차가 바로 옆에서 갑자기 끼어들어 피할 수 없었나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "기본 기준 대신 차로를 바꾼 차의 일방과실로 볼 수 있어요"
+            },
+            "evidence": "블랙박스의 두 차 간격과 끼어든 시점"
+          },
+          {
+            "fact": "changer_in_intersection",
+            "text": "교차로 안에서 차로를 바꿨나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "차로를 바꾼 차의 과실이 10% 더해질 수 있어요 (비정형 기준 특1)"
+            },
+            "evidence": "교차로 안인지 보이는 블랙박스·현장 사진"
+          },
+          {
+            "fact": "changer_dedicated_lane",
+            "text": "차로를 바꾼 차가 버스·다인승 전용차로를 어기고 있었나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "차로를 바꾼 차의 과실이 10% 더해질 수 있어요"
+            },
+            "evidence": "전용차로 표시가 보이는 사진, 블랙박스"
+          },
+          {
+            "fact": "changer_overtaking_lane",
+            "text": "고속도로에서 추월차로(1차로)로 차로를 바꾸다 부딪혔나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "차로를 바꾼 차의 과실이 10% 더해질 수 있어요"
+            },
+            "evidence": "차로 위치가 보이는 블랙박스",
+            "show_if": {
+              "q": "place",
+              "eq": "highway"
+            }
+          }
+        ],
+        "base_variants": [
+          {
+            "when": {
+              "q": "changer_was_ahead",
+              "eq": "no"
+            },
+            "base": "뒤에서 오다 앞질러 끼어든 경우에도 같은 기준(차로를 바꾼 차 70 : 직진하던 차 30)을 준용할 수 있어요.",
+            "base_source": "과실비율 인정기준 도표 차43-2 (적용 범위: 점선 구간 추월 끼어들기 준용)"
+          }
+        ]
+      },
+      "evidence": [
+        "블랙박스 사고 전 30초 구간",
+        "사고 지점 차선 종류(실선/점선) 사진",
+        "두 차 충돌 부위 사진 (옆면 어디인지)"
+      ],
+      "ask_insurer": [
+        "적용한 도표 번호와 가감 요소가 무엇인가요?",
+        "방향지시등 작동 여부를 영상으로 확인했나요?"
+      ],
+      "position_from": "lane_changer",
+      "position_advice": {
+        "me": [
+          "방향지시등을 켠 시점이 보이는 블랙박스 구간을 보존하세요.",
+          "현장에서 '내가 끼어들었다'처럼 잘못을 인정하는 말은 하지 마세요."
+        ],
+        "other": [
+          "상대가 방향지시등을 켰는지, 언제 켰는지 보이는 블랙박스 구간을 보존하세요.",
+          "차로를 바꾼 곳의 차선(실선/점선) 사진을 남기세요."
+        ]
+      }
+    },
+    {
+      "id": "simultaneous_lane_change",
+      "label": "좌우 동시 차로변경",
+      "rag_category": "동시진로변경",
+      "when": {
+        "all": [
+          {
+            "q": "other_party",
+            "eq": "차"
+          },
+          {
+            "q": "direction",
+            "eq": "same"
+          },
+          {
+            "q": "collision",
+            "eq": "both_lane_change"
+          }
+        ]
+      },
+      "fault_guide": {
+        "base": "두 차 모두 진로변경 방법을 어긴 것으로 보아 50 : 50이 기본입니다. 아래 요소가 내 차에 해당하면 내 과실이 같은 만큼 더해져요.",
+        "base_source": "과실비율 인정기준 도표 차43-3 (좌우 동시 차로 변경)",
+        "facts": [
+          {
+            "fact": "already_in_lane",
+            "text": "부딪히기 전에 한 차가 이미 가운데 차로에 완전히 들어가 한동안 달리고 있었나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "동시 차로변경이 아니라, 나중에 들어온 차의 진로변경 사고(바꾼 차 70 : 직진 차 30, 도표 차43-2)로 볼 수 있어요"
+            },
+            "evidence": "블랙박스에서 두 차가 차로에 들어간 시점"
+          },
+          {
+            "fact": "other_no_signal",
+            "text": "상대 차가 방향지시등을 켜지 않았거나 늦게 켰나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "상대 차 과실이 10% 더해질 수 있어요"
+            },
+            "evidence": "블랙박스의 방향지시등 구간"
+          },
+          {
+            "fact": "other_solid_line",
+            "text": "상대 차가 실선(진로변경 금지) 구간에서 차로를 바꿨나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "상대 차 과실이 20% 더해질 수 있어요"
+            },
+            "evidence": "사고 지점 차선 사진"
+          },
+          {
+            "fact": "other_from_jam",
+            "text": "상대 차가 막혀 있던 차로에서 기다리다 갑자기 바꿨나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "상대 차 과실이 10% 더해질 수 있어요"
+            },
+            "evidence": "블랙박스의 옆 차로 정체 상황"
+          },
+          {
+            "fact": "other_from_stop",
+            "text": "상대 차가 서 있다가 출발하면서 바로 차로를 바꿨나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "상대 차 과실이 20% 더해질 수 있어요 (막힌 차로 변경 10%와 중복 안 함)"
+            },
+            "evidence": "블랙박스"
+          }
+        ]
+      },
+      "evidence": [
+        "블랙박스에서 두 차가 차로를 바꾸기 시작한 시점",
+        "방향지시등 작동 여부",
+        "사고 지점 차선 사진"
+      ],
+      "ask_insurer": [
+        "두 차 중 누가 먼저 진로변경을 시작했는지 영상으로 확인했나요?"
+      ]
+    },
+    {
+      "id": "unsignalized_intersection",
+      "label": "신호 없는 교차로 직진 대 직진",
+      "rag_category": "신호없는교차로",
+      "when": {
+        "all": [
+          {
+            "q": "other_party",
+            "eq": "차"
+          },
+          {
+            "q": "place",
+            "eq": "intersection"
+          },
+          {
+            "q": "signal",
+            "eq": "no"
+          },
+          {
+            "q": "direction",
+            "eq": "crossing"
+          },
+          {
+            "q": "both_straight",
+            "eq": "yes"
+          }
+        ]
+      },
+      "fault_guide": {
+        "base": "폭이 비슷한 두 길이 만나고 일시정지·양보 표지가 없을 때, 오른쪽 길에서 온 차 40 : 왼쪽 길에서 온 차 60이 기본입니다. (오른쪽 차에 통행 우선권, 단 서행·일시정지 의무는 있음)",
+        "base_source": "과실비율 인정기준 도표 차12-1 (신호등 없는 교차로 우측도로 직진 대 좌측도로 직진, 동일폭)",
+        "facts": [
+          {
+            "fact": "road_width",
+            "text": "두 길 중 한쪽이 눈에 띄게 더 넓었나요?",
+            "options": [
+              {
+                "value": "mine",
+                "label": "내 쪽 길이 더 넓었다"
+              },
+              {
+                "value": "other",
+                "label": "상대 쪽 길이 더 넓었다"
+              },
+              {
+                "value": "same",
+                "label": "비슷했다"
+              },
+              {
+                "value": "unknown",
+                "label": "모르겠어요"
+              }
+            ],
+            "effects": {
+              "mine": "같은 폭 기준(40:60) 대신, 넓은 길의 내 차 30 : 좁은 길의 상대 70이 기본이 될 수 있어요 (도표 차12-2, 동시 진입 기준)",
+              "other": "같은 폭 기준(40:60) 대신, 넓은 길의 상대 30 : 좁은 길의 내 차 70이 기본이 될 수 있어요 (도표 차12-2, 동시 진입 기준)"
+            },
+            "evidence": "두 길의 폭·차로 수가 보이는 사진"
+          },
+          {
+            "fact": "stop_sign",
+            "text": "일시정지·양보 표지(또는 바닥 표시)가 어느 쪽에 있었나요?",
+            "options": [
+              {
+                "value": "mine",
+                "label": "내 쪽 길에 있었다"
+              },
+              {
+                "value": "other",
+                "label": "상대 쪽 길에 있었다"
+              },
+              {
+                "value": "none",
+                "label": "없었다"
+              },
+              {
+                "value": "unknown",
+                "label": "모르겠어요"
+              }
+            ],
+            "effects": {
+              "mine": "표지가 있는 내 쪽이 양보해야 해서, 오른쪽 차 기준 대신 다른 기준이 적용될 수 있어요 (기준 확인 중)",
+              "other": "표지가 있는 상대 쪽이 양보해야 해서, 오른쪽 차 기준 대신 다른 기준이 적용될 수 있어요 (기준 확인 중)"
+            },
+            "evidence": "표지판·바닥 표시가 보이는 사진 (양쪽 길 모두)"
+          },
+          {
+            "fact": "other_from_right",
+            "text": "상대 차가 내 오른쪽 길에서 왔나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "상대 차가 '오른쪽 차'(통행 우선권 쪽)예요",
+              "no": "내 차가 '오른쪽 차'(통행 우선권 쪽)예요"
+            },
+            "evidence": "교차로 전체 모습 사진"
+          },
+          {
+            "fact": "entry_order",
+            "text": "어느 차가 교차로에 먼저 들어갔나요?",
+            "options": [
+              {
+                "value": "right_first",
+                "label": "오른쪽 길의 차"
+              },
+              {
+                "value": "left_first",
+                "label": "왼쪽 길의 차"
+              },
+              {
+                "value": "same",
+                "label": "거의 동시"
+              },
+              {
+                "value": "unknown",
+                "label": "모르겠어요"
+              }
+            ],
+            "effects": {
+              "right_first": "오른쪽 차 과실이 30으로 줄어들 수 있어요",
+              "left_first": "오른쪽 차 과실이 70으로 늘어날 수 있어요",
+              "same": "기본 40 : 60이 적용돼요"
+            },
+            "evidence": "블랙박스의 교차로 진입 순서"
+          },
+          {
+            "fact": "slowed_down",
+            "text": "내 차가 교차로 앞에서 서행하거나 일시정지했나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "내 차 과실이 10% 줄어들 수 있어요"
+            },
+            "evidence": "블랙박스의 교차로 진입 전 속도"
+          }
+        ],
+        "todo": "일시정지·양보 표지가 있을 때의 기준은 포털 도표 확인 후 입력"
+      },
+      "evidence": [
+        "교차로 전체 모습 (신호등이 없다는 것이 보이게)",
+        "두 길의 폭과 일시정지·양보 표지가 보이는 사진",
+        "블랙박스 교차로 진입 전 구간",
+        "두 차 정차 위치"
+      ],
+      "ask_insurer": [
+        "어느 차가 교차로에 먼저 진입한 것으로 판단했나요? 근거 영상이 있나요?"
+      ]
+    },
+    {
+      "id": "no_centerline_head_on",
+      "label": "중앙선 없는 도로 마주 오던 차 충돌",
+      "rag_category": "중앙선없는도로",
+      "when": {
+        "all": [
+          {
+            "q": "other_party",
+            "eq": "차"
+          },
+          {
+            "q": "place",
+            "in": [
+              "road",
+              "unknown"
+            ]
+          },
+          {
+            "q": "direction",
+            "eq": "opposite"
+          },
+          {
+            "q": "center_line",
+            "eq": "no"
+          }
+        ]
+      },
+      "fault_guide": {
+        "base": "두 차 50 : 50이 기본입니다.",
+        "base_source": "과실비율 인정기준 도표 차32-1 (중앙선 없는 도로 교행 사고)",
+        "facts": [
+          {
+            "fact": "crossed_center",
+            "text": "부딪힐 때 어느 차가 도로 가운데를 넘어와 있었나요?",
+            "options": [
+              {
+                "value": "me",
+                "label": "내 차가 넘어가 있었다"
+              },
+              {
+                "value": "other",
+                "label": "상대 차가 넘어와 있었다"
+              },
+              {
+                "value": "neither",
+                "label": "둘 다 넘지 않았다"
+              },
+              {
+                "value": "unknown",
+                "label": "모르겠어요"
+              }
+            ],
+            "effects": {
+              "me": "내 차 과실이 20% 더해질 수 있어요 (가상 중앙선 침범)",
+              "other": "상대 차 과실이 20% 더해질 수 있어요 (가상 중앙선 침범)"
+            },
+            "evidence": "두 차가 멈춘 위치와 도로 폭이 함께 보이는 사진"
+          },
+          {
+            "fact": "stopped_before_passing",
+            "text": "내 차가 비켜 가기 전에 미리 멈춰 있었나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "내 차 과실이 10% 줄어들 수 있어요"
+            },
+            "evidence": "블랙박스 (내 차가 멈춘 시점)"
+          },
+          {
+            "fact": "other_careless",
+            "text": "상대가 졸음운전·휴대전화 사용 등 앞을 제대로 안 본 정황이 있나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "상대 차 과실이 10% 더해질 수 있어요 (현저한 과실)"
+            },
+            "evidence": "블랙박스, 목격자 진술"
+          },
+          {
+            "fact": "uphill_narrow",
+            "text": "비탈진 좁은 길이었나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "올라가던 차가 길을 양보했는지가 과실에 영향을 줄 수 있어요"
+            },
+            "evidence": "도로 경사와 폭이 보이는 사진"
+          },
+          {
+            "fact": "uphill_no_yield",
+            "text": "올라가던 차가 길을 양보하지 않았나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "올라가던 차의 과실이 10% 더해질 수 있어요"
+            },
+            "evidence": "블랙박스, 두 차 정지 위치",
+            "show_if": {
+              "q": "uphill_narrow",
+              "eq": "yes"
+            }
+          },
+          {
+            "fact": "other_one_way",
+            "text": "상대 차가 일방통행 길을 거꾸로 들어왔나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "상대 차 과실이 30% 더해질 수 있어요"
+            },
+            "evidence": "일방통행 표지가 보이는 사진"
+          },
+          {
+            "fact": "i_avoided",
+            "text": "부딪히기 직전 내가 핸들을 돌리거나 경적을 울려 피하려고 했나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "내 차 과실이 10% 줄어들 수 있어요"
+            },
+            "evidence": "블랙박스 (회피 동작, 경적 소리)"
+          }
+        ]
+      },
+      "evidence": [
+        "도로 폭과 중앙선이 없는 것이 보이는 사진",
+        "두 차가 멈춘 위치 (도로 가운데에서 얼마나 떨어져 있는지)"
+      ],
+      "ask_insurer": [
+        "두 차가 도로 가운데를 얼마나 넘었는지 어떻게 판단했나요?"
+      ]
+    },
+    {
+      "id": "road_rear_end",
+      "label": "일반도로 후방추돌",
+      "rag_category": "후방추돌",
+      "when": {
+        "all": [
+          {
+            "q": "other_party",
+            "eq": "차"
+          },
+          {
+            "q": "place",
+            "in": [
+              "road",
+              "intersection"
+            ]
+          },
+          {
+            "q": "direction",
+            "eq": "same"
+          },
+          {
+            "q": "collision",
+            "eq": "rear"
+          }
+        ]
+      },
+      "fault_guide": {
+        "base": "달리던 두 차의 후방추돌은 기본적으로 뒤에서 받은 차의 과실 100%로 봅니다.",
+        "base_source": "과실비율 인정기준 도표 차41-1 (양 차량 주행 중 후방 추돌)",
+        "facts": [
+          {
+            "fact": "front_sudden_stop",
+            "text": "앞차가 별다른 이유 없이 갑자기 멈췄나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "앞차 과실이 30% 더해질 수 있어요 (일부러 멈춘 보복 운전은 이 기준이 아니에요)"
+            },
+            "evidence": "블랙박스의 앞쪽 도로 상황"
+          },
+          {
+            "fact": "front_brake_light_off",
+            "text": "앞차 브레이크등이 켜지지 않았나요? (고장·오염·야간 미등 꺼짐)",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "앞차 과실이 20% 더해질 수 있어요"
+            },
+            "evidence": "블랙박스, 브레이크등 작동 확인 사진"
+          },
+          {
+            "fact": "front_slow_or_stop",
+            "text": "앞차가 이유 없이 아주 느리게 달렸거나, 편도 3차로 이상 도로에서 이유 없이 멈췄나요? (정체 때문이면 아니오)",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "앞차 과실이 10% 더해질 수 있어요"
+            },
+            "evidence": "블랙박스의 앞차 속도·주변 정체 상황"
+          }
+        ]
+      },
+      "position_advice": {
+        "front": [
+          "목·허리 통증이 없어도 병원 진료를 받으세요."
+        ],
+        "back": [
+          "앞차가 멈춘 이유가 보이는 블랙박스 구간을 보존하세요."
+        ]
+      },
+      "evidence": [
+        "양쪽 차 전체 사진",
+        "충돌 부위 근접 사진",
+        "블랙박스 사고 전 30초 구간"
+      ],
+      "ask_insurer": [
+        "적용한 과실비율 인정기준 도표 번호가 무엇인가요?",
+        "앞차 급정지 여부를 가감 요소로 검토했나요?"
+      ]
+    },
+    {
+      "id": "parking_exit_vs_aisle",
+      "label": "주차장 사고 (출차 vs 통로 주행)",
+      "rag_category": "주차장",
+      "when": {
+        "all": [
+          {
+            "q": "other_party",
+            "eq": "차"
+          },
+          {
+            "q": "place",
+            "eq": "parking_lot"
+          },
+          {
+            "q": "parking_situation",
+            "eq": "exit_vs_aisle"
+          }
+        ]
+      },
+      "fault_guide": {
+        "base": "통로를 지나던 차 30 : 주차칸에서 나오던 차 70이 기본입니다.",
+        "facts": [
+          {
+            "fact": "aisle_not_slow",
+            "text": "통로를 지나던 차가 서행하지 않고 빠르게 달리고 있었나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "통로를 지나던 차의 과실이 10% 더해질 수 있어요"
+            },
+            "evidence": "블랙박스(통로 차 속도), 주차장 CCTV"
+          },
+          {
+            "fact": "exit_no_check",
+            "text": "주차칸에서 나온 차가 서행하지 않고 급하게 나왔나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "나오던 차의 과실이 10% 더해질 수 있어요"
+            },
+            "evidence": "블랙박스, 주차장 CCTV"
+          },
+          {
+            "fact": "exit_waited",
+            "text": "나오던 차가 차 앞부분을 통로에 조금 내밀고 기다렸다가 나왔나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "나오던 차의 과실이 10% 줄어들 수 있어요"
+            },
+            "evidence": "블랙박스, 두 차가 멈춘 위치 사진 (주차칸 선이 보이게)"
+          },
+          {
+            "fact": "aisle_reverse",
+            "text": "통로를 지나던 차가 후진하고 있었나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "통로를 지나던 차의 과실이 10% 더해질 수 있어요"
+            },
+            "evidence": "블랙박스, 주차장 CCTV"
+          },
+          {
+            "fact": "aisle_wrong_way",
+            "text": "통로를 지나던 차가 진행 방향 표시를 거슬러(역주행) 달리고 있었나요?",
+            "options": "yn_unknown",
+            "effects": {
+              "yes": "통로를 지나던 차의 과실이 10% 더해질 수 있어요"
+            },
+            "evidence": "통로 화살표 표시 사진, CCTV"
+          }
+        ],
+        "base_source": "과실비율 인정기준 도표 차51-1 (주차장 통로 주행 대 주차구획 출차)",
+        "base_variants": [
+          {
+            "when": {
+              "q": "exit_direction",
+              "eq": "backward"
+            },
+            "base": "통로를 지나던 차 30 : 주차칸에서 나오던 차 70이 기본이고, 뒤로(후진) 나온 경우 나오던 차 과실이 5~10% 더해질 수 있어요.",
+            "base_source": "과실비율 인정기준 도표 차51-1 (출차 차량 후진 가산)"
+          }
+        ]
+      },
+      "evidence": [
+        "주차장 CCTV 위치 (관리실에 영상 보존 요청)",
+        "주차칸과 통로 위치가 보이는 사진",
+        "두 차 정차 위치",
+        "블랙박스 (주차 중 녹화 포함)"
+      ],
+      "ask_insurer": [
+        "적용한 도표 번호와 가감 요소가 무엇인가요?"
+      ],
+      "position_from": "parking_role",
+      "position_advice": {
+        "exiting": [
+          "주차장 관리실에 CCTV 영상 보존을 바로 요청하세요 (보관 기간이 짧아요).",
+          "내 차가 주차칸 선에서 얼마나 나와 있었는지 보이게 사진을 남기세요."
+        ],
+        "aisle": [
+          "주차장 관리실에 CCTV 영상 보존을 바로 요청하세요 (보관 기간이 짧아요).",
+          "내가 달리던 속도와 상대가 나온 시점이 보이는 블랙박스 구간을 보존하세요."
+        ]
+      }
+    }
+  ],
+  "fallback": {
+    "id": "unclassified",
+    "label": "유형 판정 어려움",
+    "message": "답변만으로는 사고 유형을 정하기 어려워요. 현장 증거를 최대한 남기고, 보험사에 사고 상황을 그대로 설명해 주세요.",
+    "evidence": [
+      "양쪽 차 전체 사진",
+      "충돌 부위 근접 사진",
+      "도로·차선·신호가 보이는 사진",
+      "블랙박스 사고 전 30초 구간"
+    ]
+  },
+  "out_of_scope": {
+    "사람": "보행자 사고는 현재 사고 유형 안내 범위 밖이에요. 구호 조치와 신고를 먼저 하고, 보험사·경찰 안내를 따르세요.",
+    "이륜차": "이륜차 사고는 현재 사고 유형 안내 범위 밖이에요. 증거를 남기고 보험사에 상황을 그대로 설명해 주세요.",
+    "없음": "상대가 없는 단독사고는 과실비율 다툼이 없어서 사고 유형 판정을 건너뛰어요."
+  }
+}

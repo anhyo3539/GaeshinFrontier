@@ -1,0 +1,509 @@
+{
+  "_source": "손해보험협회 자동차사고 과실비율정보포털 (https://accident.knia.or.kr) - 과실비율 인정기준 도표 + 참고 판례",
+  "_note": "[2026-10-17] 목표 7개 사고 유형(고속도로 후방, 진로변경, 좌우 동시 차로변경, 신호 없는 교차로 직진, 중앙선 없는 도로, 일반도로 후방, 주차장 출차)에 맞춘 도표 7건. type_ids는 accident_type_rules.json 유형 id. 이전 7건(특1, 차51-2, 보4, 보5, 차11-2 포함)은 _backup_before_spec_20261005/data/ 에 있음. 수치는 포털 도표 페이지에서 확인한 것만 넣었다.",
+  "cases": [
+    {
+      "id": "knia-505",
+      "chart_no": "505",
+      "accident_type": "후방추돌",
+      "type_ids": [
+        "highway_rear_end"
+      ],
+      "title": "고속도로 차로에 서 있던 차 추돌",
+      "situation": "고속도로 등에서 차로에 주·정차 중인 B차량(앞차, 피추돌)을 같은 방향으로 뒤따르던 A차량(뒤차, 추돌)이 추돌한 사고",
+      "base_fault_ratio": {
+        "A": 60,
+        "B": 40
+      },
+      "modification_factors": [
+        {
+          "factor": "야간·악천후·급회전 지역 등 시계 불량",
+          "target": "B",
+          "adjust": 10
+        },
+        {
+          "factor": "선행사고를 보고 주정차하여 B차량에 주정차 과실이 없음",
+          "target": "B",
+          "adjust": -10
+        },
+        {
+          "factor": "고장표지(안전삼각대·불꽃신호기 등) 설치",
+          "target": "B",
+          "adjust": -20
+        },
+        {
+          "factor": "A차량 현저한 과실(전방주시 태만, 휴대전화 사용, 10~20km/h 속도위반 등)",
+          "target": "A",
+          "adjust": 10
+        },
+        {
+          "factor": "A차량 중대한 과실(음주 0.03% 이상, 무면허, 졸음운전, 20km/h 초과 속도위반 등)",
+          "target": "A",
+          "adjust": 20
+        }
+      ],
+      "related_laws": [
+        "도로교통법 제64조(고속도로 등에서의 정차·주차 금지)",
+        "도로교통법 제66조(고장 시 표지 설치 및 이동 조치)",
+        "도로교통법 시행규칙 제40조(고장자동차 표지)"
+      ],
+      "reference_cases": [
+        {
+          "court": "울산지방법원",
+          "date": "2013-10-16",
+          "case_no": "2013나96",
+          "result": "야간 편도 2차로, 고장표지 미설치 → B 과실 30%"
+        },
+        {
+          "court": "청주지방법원",
+          "date": "2013-06-04",
+          "case_no": "2012나6005",
+          "result": "주간 터널 안, 안전표지·수신호 안 함 → B 과실 40%"
+        },
+        {
+          "court": "서울중앙지방법원",
+          "date": "2012-11-30",
+          "case_no": "2012나24179",
+          "result": "야간 결빙 도로, 정차 10초 뒤 추돌 → B 과실 0%"
+        }
+      ],
+      "source_url": "https://accident.knia.or.kr/myaccident-content?chartNo=505&chartType=1"
+    },
+    {
+      "id": "knia-차41-1",
+      "chart_no": "차41-1",
+      "accident_type": "후방추돌",
+      "type_ids": [
+        "highway_rear_end",
+        "road_rear_end"
+      ],
+      "title": "양 차량 주행 중 후방 추돌 (앞차 정지 직후 포함)",
+      "situation": "같은 방향으로 달리던 중 뒤따르던 A차량(뒤차)이 앞서가던 B차량(앞차)을 추돌한 사고. 앞차가 주행 중이거나 막 멈춘 직후에 적용하며, 선행사고로 도로에 서 있던 차를 받은 경우는 제외",
+      "base_fault_ratio": {
+        "A": 100,
+        "B": 0
+      },
+      "modification_factors": [
+        {
+          "factor": "B차량 저속주행 또는 편도 3차로 이상 도로에서 이유 없는 정지",
+          "target": "B",
+          "adjust": 10
+        },
+        {
+          "factor": "B차량 이유 없는 급정지",
+          "target": "B",
+          "adjust": 30
+        },
+        {
+          "factor": "B차량 제동등(브레이크등) 고장·미점등",
+          "target": "B",
+          "adjust": 20
+        },
+        {
+          "factor": "주택가·상점가 등 (B에게 과실이 있을 때만)",
+          "target": "A",
+          "adjust": 10
+        },
+        {
+          "factor": "A차량 현저한 과실",
+          "target": "A",
+          "adjust": 10
+        },
+        {
+          "factor": "A차량 중대한 과실",
+          "target": "A",
+          "adjust": 20
+        }
+      ],
+      "related_laws": [
+        "도로교통법 제17조(속도)",
+        "도로교통법 제19조 제1항(안전거리 확보)",
+        "도로교통법 제19조 제4항(급제동 금지)"
+      ],
+      "reference_cases": [
+        {
+          "court": "대법원",
+          "date": "1997-11-25",
+          "case_no": "97다41639",
+          "result": "안전거리 의무는 제동 외 원인으로 앞차가 급정지한 경우에도 적용"
+        },
+        {
+          "court": "울산지방법원",
+          "date": "2013-08-30",
+          "case_no": "2011가단34087",
+          "result": "주간 왕복 1차로, 뒤차 전방주시 태만·안전거리 미확보 → B 과실 0%"
+        },
+        {
+          "court": "서울동부지방법원",
+          "date": "2007-01-26",
+          "case_no": "2005가단49363",
+          "result": "고속도로, 주행 중이던 앞차를 전방주시 태만한 뒤차가 추돌 → B 과실 0%"
+        },
+        {
+          "court": "서울중앙지방법원",
+          "date": "2018-09-05",
+          "case_no": "2018나16484",
+          "result": "새벽 고속도로, 타이어 펑크로 저속 주행한 앞차를 졸음운전 추정 뒤차가 추돌 → A 과실 100% (저속과 사고의 인과관계 없음)"
+        }
+      ],
+      "source_url": "https://accident.knia.or.kr/myaccident-content?chartNo=차41-1&chartType=1"
+    },
+    {
+      "id": "knia-차43-2",
+      "chart_no": "차43-2",
+      "accident_type": "진로변경",
+      "type_ids": [
+        "lane_change"
+      ],
+      "title": "후행 직진 대 선행 진로변경",
+      "situation": "같은 방향으로 달리던 중 앞서가다 차로를 바꾸는 B차량과 뒤따라 직진하던 A차량이 충돌한 사고. 점선 구간에서 뒤차가 앞질러 끼어든 경우에도 준용",
+      "base_fault_ratio": {
+        "A": 30,
+        "B": 70
+      },
+      "modification_factors": [
+        {
+          "factor": "B차량 진로변경 신호 불이행·지연 (일반도로 30m, 고속도로 100m 전부터)",
+          "target": "B",
+          "adjust": 10
+        },
+        {
+          "factor": "B차량 버스·다인승 전용차로 위반",
+          "target": "B",
+          "adjust": 10
+        },
+        {
+          "factor": "B차량 진로변경 금지장소(실선) 위반",
+          "target": "B",
+          "adjust": 20
+        },
+        {
+          "factor": "B차량 고속도로 추월차로로 진로변경",
+          "target": "B",
+          "adjust": 10
+        },
+        {
+          "factor": "B차량 현저한 과실",
+          "target": "B",
+          "adjust": 10
+        },
+        {
+          "factor": "B차량 중대한 과실",
+          "target": "B",
+          "adjust": 20
+        },
+        {
+          "factor": "A차량 현저한 과실",
+          "target": "A",
+          "adjust": 10
+        },
+        {
+          "factor": "A차량 중대한 과실",
+          "target": "A",
+          "adjust": 20
+        }
+      ],
+      "related_laws": [
+        "도로교통법 제14조 제5항(진로변경 금지 표시)",
+        "도로교통법 제15조(전용차로)",
+        "도로교통법 제19조 제3항(진로변경 시 다른 차 방해 금지)",
+        "도로교통법 제38조 제1항(진로변경 신호)"
+      ],
+      "reference_cases": [
+        {
+          "court": "대법원",
+          "date": "1986-12-09",
+          "case_no": "86다카1551",
+          "result": "진로변경 차량은 뒤차와 충돌을 피할 수 있는 거리를 확보해야 함"
+        },
+        {
+          "court": "서울중앙지방법원",
+          "date": "2019-04-23",
+          "case_no": "2018나47693",
+          "result": "방향지시등 없이 바꾼 B, 경적·감속하지 않은 A → A 과실 30%"
+        },
+        {
+          "court": "서울중앙지방법원",
+          "date": "2018-05-29",
+          "case_no": "2018나1901",
+          "result": "무리하게 바꾼 B, 제동 대신 속도를 높인 A → A 과실 30%"
+        },
+        {
+          "court": "서울중앙지방법원",
+          "date": "2021-05-26",
+          "case_no": "2020나71767",
+          "result": "신호대기 후 출발하며 B가 진로변경 → A 과실 30%"
+        }
+      ],
+      "source_url": "https://accident.knia.or.kr/myaccident-content?chartNo=차43-2&chartType=1"
+    },
+    {
+      "id": "knia-차43-3",
+      "chart_no": "차43-3",
+      "accident_type": "동시진로변경",
+      "type_ids": [
+        "simultaneous_lane_change"
+      ],
+      "title": "좌우 동시 차로 변경",
+      "situation": "오른쪽 차로(3차로)와 왼쪽 차로(1차로)에서 각각 가운데 차로(2차로)로 동시에 진로를 바꾸던 A차량과 B차량이 2차로에서 충돌한 사고. 한 차가 이미 그 차로에 완전히 들어가 한동안 직진 중이었다면 적용하지 않음",
+      "base_fault_ratio": {
+        "A": 50,
+        "B": 50
+      },
+      "modification_factors": [
+        {
+          "factor": "진로변경 신호 불이행·지연",
+          "target": "해당차량",
+          "adjust": 10
+        },
+        {
+          "factor": "전용차로 위반",
+          "target": "해당차량",
+          "adjust": 10
+        },
+        {
+          "factor": "정체차로에서 대기하다 진로변경",
+          "target": "해당차량",
+          "adjust": 10
+        },
+        {
+          "factor": "진로변경 금지장소(실선) 위반",
+          "target": "해당차량",
+          "adjust": 20
+        },
+        {
+          "factor": "정차 후 출발하며 진로변경 (정체차로 변경과 중복 안 함)",
+          "target": "해당차량",
+          "adjust": 20
+        },
+        {
+          "factor": "현저한 과실",
+          "target": "해당차량",
+          "adjust": 10
+        },
+        {
+          "factor": "중대한 과실",
+          "target": "해당차량",
+          "adjust": 20
+        }
+      ],
+      "related_laws": [
+        "도로교통법 제19조 제3항(진로변경 시 다른 차 방해 금지)",
+        "도로교통법 제38조 제1항(진로변경 신호)"
+      ],
+      "reference_cases": [
+        {
+          "court": "서울중앙지방법원",
+          "date": "2016-09-22",
+          "case_no": "2016나21826",
+          "result": "두 차가 동시에 같은 차로로 진로변경하다 접촉 → B 과실 40%"
+        }
+      ],
+      "source_url": "https://accident.knia.or.kr/myaccident-content?chartNo=차43-3&chartType=1"
+    },
+    {
+      "id": "knia-차12-1",
+      "chart_no": "차12-1",
+      "accident_type": "신호없는교차로",
+      "type_ids": [
+        "unsignalized_intersection"
+      ],
+      "title": "신호등 없는 교차로 우측도로 직진 대 좌측도로 직진 (동일폭)",
+      "situation": "신호기가 없는 같은 폭의 교차로에서 오른쪽 도로에서 들어와 직진하는 A차량과 왼쪽 도로에서 들어와 직진하는 B차량이 충돌한 사고. 한쪽 길이 명확히 넓거나 일시정지·일방통행 표지가 있으면 적용하지 않음",
+      "base_fault_ratio": {
+        "A": 40,
+        "B": 60
+      },
+      "base_variants": [
+        {
+          "when": "A(오른쪽 차)가 먼저 진입",
+          "ratio": {
+            "A": 30,
+            "B": 70
+          }
+        },
+        {
+          "when": "B(왼쪽 차)가 먼저 진입",
+          "ratio": {
+            "A": 70,
+            "B": 30
+          }
+        }
+      ],
+      "modification_factors": [
+        {
+          "factor": "서행(일시정지 포함)",
+          "target": "해당차량",
+          "adjust": -10
+        },
+        {
+          "factor": "현저한 과실",
+          "target": "해당차량",
+          "adjust": 10
+        },
+        {
+          "factor": "중대한 과실",
+          "target": "해당차량",
+          "adjust": 20
+        }
+      ],
+      "related_laws": [
+        "도로교통법 제26조(교통정리가 없는 교차로에서의 양보운전: 먼저 진입한 차, 동시 진입 시 우측 도로 차에 양보)",
+        "도로교통법 제31조(서행 또는 일시정지할 장소)"
+      ],
+      "reference_cases": [
+        {
+          "court": "서울중앙지방법원",
+          "date": "2008-09-03",
+          "case_no": "2007가단290391",
+          "result": "주간 신호 없는 십자로, B 주시의무 태만, A 서행·일시정지 없이 통과 → B 과실 60%"
+        },
+        {
+          "court": "대전고등법원",
+          "date": "2003-01-29",
+          "case_no": "2002나5536",
+          "result": "B가 제한속도를 넘어 진입 → B 과실 90%"
+        }
+      ],
+      "source_url": "https://accident.knia.or.kr/myaccident-content?chartNo=차12-1&chartType=1"
+    },
+    {
+      "id": "knia-차32-1",
+      "chart_no": "차32-1",
+      "accident_type": "중앙선없는도로",
+      "type_ids": [
+        "no_centerline_head_on"
+      ],
+      "title": "중앙선 없는 도로 직진 대 맞은편 직진 (교행 사고)",
+      "situation": "중앙선이 없는 골목길·이면도로에서 마주 오던 A차량과 B차량이 비켜 가다(교행) 충돌한 사고. 주차차량 등으로 길이 좁아 부득이 중앙선을 넘어 교행한 경우, 주차장 진출입 통로 교행에도 준용",
+      "base_fault_ratio": {
+        "A": 50,
+        "B": 50
+      },
+      "modification_factors": [
+        {
+          "factor": "비탈진 좁은 길에서 올라가는 차가 양보하지 않음",
+          "target": "올라가는 차",
+          "adjust": 10
+        },
+        {
+          "factor": "가상의 중앙선 침범",
+          "target": "넘은 차",
+          "adjust": 20
+        },
+        {
+          "factor": "일방통행 위반(역주행)",
+          "target": "해당차량",
+          "adjust": 30
+        },
+        {
+          "factor": "교행 전 미리 정지",
+          "target": "해당차량",
+          "adjust": -10
+        },
+        {
+          "factor": "충돌 직전 회피 조치(핸들, 경음기 등)",
+          "target": "해당차량",
+          "adjust": -10
+        },
+        {
+          "factor": "현저한 과실",
+          "target": "해당차량",
+          "adjust": 10
+        },
+        {
+          "factor": "중대한 과실",
+          "target": "해당차량",
+          "adjust": 20
+        }
+      ],
+      "related_laws": [
+        "도로교통법 제13조(차마의 통행)",
+        "도로교통법 제20조 제2항(비탈진 좁은 도로에서 올라가는 차의 양보 의무)"
+      ],
+      "reference_cases": [
+        {
+          "court": "서울중앙지방법원",
+          "date": "2017-03-31",
+          "case_no": "2016나66409",
+          "result": "좁은 도로 교행, 서로 양보 의무 위반 → B 과실 50%"
+        },
+        {
+          "court": "서울중앙지방법원",
+          "date": "2017-07-09",
+          "case_no": "2017나58951",
+          "result": "두 차 모두 가상 중앙선 침범, 올라가던 B가 양보 의무 → B 과실 70%"
+        }
+      ],
+      "source_url": "https://accident.knia.or.kr/myaccident-content?chartNo=차32-1&chartType=1"
+    },
+    {
+      "id": "knia-차51-1",
+      "chart_no": "차51-1",
+      "accident_type": "주차장",
+      "type_ids": [
+        "parking_exit_vs_aisle"
+      ],
+      "title": "주차장 통로 주행 대 주차구획 출차",
+      "situation": "주차장 통로를 달리던 A차량과, 주차구획에서 전진 또는 후진으로 통로에 나오던 B차량이 충돌한 사고. 지상·지하 주차장 모두 적용",
+      "base_fault_ratio": {
+        "A": 30,
+        "B": 70
+      },
+      "modification_factors": [
+        {
+          "factor": "A차량(통로) 서행 불이행",
+          "target": "A",
+          "adjust": 10
+        },
+        {
+          "factor": "A차량(통로) 역주행",
+          "target": "A",
+          "adjust": 10
+        },
+        {
+          "factor": "A차량(통로) 후진",
+          "target": "A",
+          "adjust": 10
+        },
+        {
+          "factor": "B차량(출차) 서행 불이행(급하게 출차)",
+          "target": "B",
+          "adjust": 10
+        },
+        {
+          "factor": "B차량(출차) 후진 출차 (해설은 5% 가산)",
+          "target": "B",
+          "adjust": 10
+        },
+        {
+          "factor": "B차량(출차) 차 앞부분을 내밀고 기다렸다가 출차",
+          "target": "B",
+          "adjust": -10
+        },
+        {
+          "factor": "현저한 과실",
+          "target": "해당차량",
+          "adjust": 10
+        },
+        {
+          "factor": "중대한 과실",
+          "target": "해당차량",
+          "adjust": 20
+        }
+      ],
+      "related_laws": [
+        "도로교통법 제18조 제3항(건물·주차장 등에서 도로로 들어갈 때 일시정지·안전 확인)"
+      ],
+      "reference_cases": [
+        {
+          "court": "서울중앙지방법원",
+          "date": "2015-12-18",
+          "case_no": "2015나37411",
+          "result": "아파트 지하주차장에서 나가던 차가 갑자기 후진해 통로 차를 충격 → 출차 차 과실 100%"
+        }
+      ],
+      "source_url": "https://accident.knia.or.kr/myaccident-content?chartNo=차51-1&chartType=1"
+    }
+  ]
+}

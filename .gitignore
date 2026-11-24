@@ -1,0 +1,15 @@
+# 가상환경 (각자 PC에서 새로 만듦)
+venv/
+
+# 벡터DB (python scripts/build_index.py 로 다시 만들 수 있음)
+chroma_db/
+
+# 파이썬 캐시
+__pycache__/
+*.pyc
+
+# 예전 백업 (앞으로는 git 기록이 백업 역할)
+_backup_*/
+
+# 비밀 값
+.env
