@@ -1,9 +1,11 @@
 from typing import Optional
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel
 
 from app.domain.accident_context import AccidentContext
+from app.services import ai_eval
+from app.services.ai_classifier import ai_classifier
 from app.services.rag_service import rag_service
 from app.services.settlement_checklist import 합의체크리스트
 from app.services.type_rule_engine import type_engine
@@ -57,3 +59,32 @@ def judge_accident_type(req: TypeRequest):
 def get_settlement_checklist(context: Optional[AccidentContext] = None):
     """합의 단계 체크리스트 (명세 4.9 / F-10). 인명피해 여부에 따라 항목이 달라진다."""
     return 합의체크리스트(bool(context and context.인명피해있음))
+
+
+# ---------------------------------------------------------------------------
+# [2026-11-28] AI에게 물어보기: 적은 상황으로 사고 유형 판단 + 판정 질문 답 미리 채우기
+# (기존 '/api/advice' 판례 카드 검색은 화면 이름만 '비슷한 판례 찾아보기'로 바꾸고 그대로)
+# ---------------------------------------------------------------------------
+class AiAskRequest(BaseModel):
+    text: str                                   # 사용자가 적은 사고 상황
+    context: Optional[AccidentContext] = None   # 1단계 답 (상대 종류·사고 장소만 AI에 넘긴다)
+
+
+@router.post("/ai")
+def ask_ai(req: AiAskRequest):
+    """
+    mode
+      ai          : AI가 유형·이유·미리 채운 답을 돌려줌
+      search_only : AI를 못 써서(키 없음·실패) 1번 판례 기준 힌트만
+    rule.status 는 미리 채운 답으로 규칙 엔진이 다시 판정한 결과 (asking 이면 남은 질문이 있음)
+    """
+    if not req.text.strip():
+        raise HTTPException(status_code=400, detail="상황을 먼저 적어 주세요.")
+    return ai_classifier.classify(req.text[:1000], req.context)
+
+
+@router.get("/ai/eval")
+def ai_eval_summary():
+    """[2026-11-28] 정확도 배지용: scripts/eval_ai.py 로 마지막에 잰 결과 요약. 없으면 available=False."""
+    data = ai_eval.load_summary()
+    return {"available": data is not None, **(data or {})}

@@ -1,0 +1,312 @@
+{
+ "_note": "AI에게 물어보기 정확도 평가용 문장 (직접 만든 문장). manual_answers = 이 상황을 겪은 사람이 '사고 유형 확인' 질문에 손으로 답했을 때 누를 답 (판정 질문 + 글에 분명히 적힌 사실 질문). 이 답으로 규칙이 낸 결과가 정답이다. expected_type 이 null 이면 7개 유형으로 분류하면 안 되는 글.",
+ "cases": [
+  {
+   "no": 1,
+   "text": "고속도로 2차로에서 차가 고장 나서 서 있었는데 뒤차가 받았어요. 밤이었고 삼각대는 못 세웠어요",
+   "context": {
+    "상대종류": "차"
+   },
+   "expected_type": "highway_rear_end",
+   "expected_chart": "505",
+   "manual_answers": {
+    "place": "highway",
+    "direction": "same",
+    "collision": "rear",
+    "my_position": "front",
+    "front_was_stopped": "yes",
+    "stopped_warning_sign": "no",
+    "stopped_low_visibility": "yes"
+   }
+  },
+  {
+   "no": 2,
+   "text": "고속도로에서 앞에 사고 난 걸 보고 멈춰 섰는데 뒤차가 제 차를 들이받았어요",
+   "context": {
+    "상대종류": "차"
+   },
+   "expected_type": "highway_rear_end",
+   "expected_chart": "505",
+   "manual_answers": {
+    "place": "highway",
+    "direction": "same",
+    "collision": "rear",
+    "my_position": "front",
+    "front_was_stopped": "yes"
+   }
+  },
+  {
+   "no": 3,
+   "text": "고속도로에서 고장으로 정차하고 삼각대도 세워놨는데 뒤차가 졸음운전으로 박았어요",
+   "context": {
+    "상대종류": "차"
+   },
+   "expected_type": "highway_rear_end",
+   "expected_chart": "505",
+   "manual_answers": {
+    "place": "highway",
+    "direction": "same",
+    "collision": "rear",
+    "my_position": "front",
+    "front_was_stopped": "yes",
+    "stopped_warning_sign": "yes",
+    "rear_driver_careless": "yes"
+   }
+  },
+  {
+   "no": 4,
+   "text": "시내 도로에서 앞차가 신호 때문에 멈췄는데 제가 뒤에서 박았어요",
+   "context": {
+    "상대종류": "차"
+   },
+   "expected_type": "road_rear_end",
+   "expected_chart": "차41-1",
+   "manual_answers": {
+    "place": "road",
+    "direction": "same",
+    "collision": "rear",
+    "my_position": "back"
+   }
+  },
+  {
+   "no": 5,
+   "text": "일반 도로에서 앞차가 브레이크등이 안 켜진 채로 멈춰서 제가 뒤에서 받았어요",
+   "context": {
+    "상대종류": "차"
+   },
+   "expected_type": "road_rear_end",
+   "expected_chart": "차41-1",
+   "manual_answers": {
+    "place": "road",
+    "direction": "same",
+    "collision": "rear",
+    "my_position": "back",
+    "front_brake_light_off": "yes"
+   }
+  },
+  {
+   "no": 6,
+   "text": "차 막히는 시내 도로에서 앞차가 이유 없이 급정거해서 제가 뒤에서 추돌했어요",
+   "context": {
+    "상대종류": "차"
+   },
+   "expected_type": "road_rear_end",
+   "expected_chart": "차41-1",
+   "manual_answers": {
+    "place": "road",
+    "direction": "same",
+    "collision": "rear",
+    "my_position": "back",
+    "front_sudden_stop": "yes"
+   }
+  },
+  {
+   "no": 7,
+   "text": "옆 차로 차가 깜빡이 없이 제 앞으로 갑자기 끼어들어서 부딪혔어요",
+   "context": {
+    "상대종류": "차"
+   },
+   "expected_type": "lane_change",
+   "expected_chart": "차43-2",
+   "manual_answers": {
+    "place": "road",
+    "direction": "same",
+    "collision": "lane_change",
+    "lane_changer": "other",
+    "changer_was_ahead": "yes",
+    "changer_no_signal": "yes",
+    "changer_sudden_close": "yes"
+   }
+  },
+  {
+   "no": 8,
+   "text": "실선 구간에서 옆 차가 제 차로로 차선을 바꾸다가 제 앞범퍼랑 부딪혔어요",
+   "context": {
+    "상대종류": "차"
+   },
+   "expected_type": "lane_change",
+   "expected_chart": "차43-2",
+   "manual_answers": {
+    "place": "road",
+    "direction": "same",
+    "collision": "lane_change",
+    "lane_changer": "other",
+    "changer_was_ahead": "yes",
+    "changer_solid_line": "yes"
+   }
+  },
+  {
+   "no": 9,
+   "text": "제가 옆 차로로 차선을 바꾸는데 그 차로 뒤에서 오던 차가 제 차 옆을 긁었어요",
+   "context": {
+    "상대종류": "차"
+   },
+   "expected_type": "lane_change",
+   "expected_chart": "차43-2",
+   "manual_answers": {
+    "place": "road",
+    "direction": "same",
+    "collision": "lane_change",
+    "lane_changer": "me",
+    "changer_was_ahead": "yes"
+   }
+  },
+  {
+   "no": 10,
+   "text": "저랑 옆 차가 동시에 가운데 차로로 들어가다 부딪혔어요",
+   "context": {
+    "상대종류": "차"
+   },
+   "expected_type": "simultaneous_lane_change",
+   "expected_chart": "차43-3",
+   "manual_answers": {
+    "place": "road",
+    "direction": "same",
+    "collision": "both_lane_change"
+   }
+  },
+  {
+   "no": 11,
+   "text": "3차로에서 2차로로 들어가는데 1차로에 있던 차도 동시에 2차로로 들어와서 부딪혔어요",
+   "context": {
+    "상대종류": "차"
+   },
+   "expected_type": "simultaneous_lane_change",
+   "expected_chart": "차43-3",
+   "manual_answers": {
+    "place": "road",
+    "direction": "same",
+    "collision": "both_lane_change"
+   }
+  },
+  {
+   "no": 12,
+   "text": "신호등 없는 사거리에서 저도 직진하고 오른쪽 길에서 직진하던 차랑 부딪혔어요. 제가 먼저 들어갔어요",
+   "context": {
+    "상대종류": "차"
+   },
+   "expected_type": "unsignalized_intersection",
+   "expected_chart": "차12-1",
+   "manual_answers": {
+    "place": "intersection",
+    "signal": "no",
+    "direction": "crossing",
+    "both_straight": "yes",
+    "other_from_right": "yes",
+    "entry_order": "left_first"
+   }
+  },
+  {
+   "no": 13,
+   "text": "신호 없는 교차로에서 직진하는데 좁은 길에서 직진해 나온 차랑 부딪혔어요. 제 쪽 길이 더 넓었어요",
+   "context": {
+    "상대종류": "차"
+   },
+   "expected_type": "unsignalized_intersection",
+   "expected_chart": "차12-1",
+   "manual_answers": {
+    "place": "intersection",
+    "signal": "no",
+    "direction": "crossing",
+    "both_straight": "yes",
+    "road_width": "mine"
+   }
+  },
+  {
+   "no": 14,
+   "text": "신호등 없는 교차로에서 상대 쪽 길에 일시정지 표지가 있었는데 상대가 서지 않고 직진해서 직진하던 제 차와 부딪혔어요",
+   "context": {
+    "상대종류": "차"
+   },
+   "expected_type": "unsignalized_intersection",
+   "expected_chart": "차12-1",
+   "manual_answers": {
+    "place": "intersection",
+    "signal": "no",
+    "direction": "crossing",
+    "both_straight": "yes",
+    "stop_sign": "other"
+   }
+  },
+  {
+   "no": 15,
+   "text": "중앙선 없는 좁은 골목에서 마주 오던 차랑 부딪혔어요. 저는 비켜주려고 멈춰 있었어요",
+   "context": {
+    "상대종류": "차"
+   },
+   "expected_type": "no_centerline_head_on",
+   "expected_chart": "차32-1",
+   "manual_answers": {
+    "place": "road",
+    "direction": "opposite",
+    "center_line": "no",
+    "stopped_before_passing": "yes"
+   }
+  },
+  {
+   "no": 16,
+   "text": "중앙선 없는 시골길에서 마주 오던 차가 가운데를 넘어와서 사이드미러끼리 부딪혔어요",
+   "context": {
+    "상대종류": "차"
+   },
+   "expected_type": "no_centerline_head_on",
+   "expected_chart": "차32-1",
+   "manual_answers": {
+    "place": "road",
+    "direction": "opposite",
+    "center_line": "no",
+    "crossed_center": "other"
+   }
+  },
+  {
+   "no": 17,
+   "text": "마트 주차장에서 주차칸에서 후진으로 나오는데 통로를 지나가던 차랑 부딪혔어요",
+   "context": {
+    "상대종류": "차"
+   },
+   "expected_type": "parking_exit_vs_aisle",
+   "expected_chart": "차51-1",
+   "manual_answers": {
+    "place": "parking_lot",
+    "parking_situation": "exit_vs_aisle",
+    "parking_role": "exiting",
+    "exit_direction": "backward"
+   }
+  },
+  {
+   "no": 18,
+   "text": "아파트 주차장 통로를 지나가는데 주차칸에서 앞으로 나오던 차가 제 차 옆을 박았어요",
+   "context": {
+    "상대종류": "차"
+   },
+   "expected_type": "parking_exit_vs_aisle",
+   "expected_chart": "차51-1",
+   "manual_answers": {
+    "place": "parking_lot",
+    "parking_situation": "exit_vs_aisle",
+    "parking_role": "aisle",
+    "exit_direction": "forward"
+   }
+  },
+  {
+   "no": 19,
+   "text": "오늘 점심 뭐 먹지",
+   "context": {
+    "상대종류": "차"
+   },
+   "expected_type": null,
+   "expected_chart": null,
+   "manual_answers": {}
+  },
+  {
+   "no": 20,
+   "text": "자전거 타고 가다가 골목에서 나온 차랑 부딪혔어요",
+   "context": {
+    "상대종류": "이륜차"
+   },
+   "expected_type": null,
+   "expected_chart": null,
+   "manual_answers": {}
+  }
+ ]
+}

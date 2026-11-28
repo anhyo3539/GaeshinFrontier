@@ -205,10 +205,43 @@
   pre.report { white-space: pre-wrap; font: inherit; font-size: 16px; background: #fafbfc; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
   /* 위치 [2026-10-31] */
   .loc-box { border: 1px solid var(--border); border-radius: 12px; padding: 12px 14px; background: #fafbfc; }
+  /* [2026-11-24] 증거 사진: 항목별 사진 수 · 사진 보기 */
+  .ev-row { display: flex; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+  .ev-row:last-child { border-bottom: none; }
+  .ev-row input[type=checkbox] { width: 26px; height: 26px; flex: none; accent-color: var(--ok); }
+  .ev-row .body { flex: 1; display: flex; flex-direction: column; }
+  .ev-row .body small { color: var(--muted); font-size: 14px; }
+  .ev-row .open { min-height: 44px; padding: 6px 12px; flex: none; }
+  .ev-row .open.full { border-color: var(--ok); color: var(--ok); }
+  .photo-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin: 12px 0; }
+  .photo-grid button { padding: 0; min-height: 0; aspect-ratio: 1; overflow: hidden; border: 1px solid var(--border); border-radius: 8px; background: #eef0f3; }
+  .photo-grid img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .photo-slot { aspect-ratio: 1; border: 2px dashed var(--border); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 14px; }
+  .btn-like { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 10px; white-space: nowrap; font-size: 16px;
+              border-radius: 12px; border: 1px solid var(--primary); color: var(--primary); background: white; cursor: pointer; font-weight: 600; }
+  .btn-like.primary { background: var(--primary); color: white; }
+  .photo-grid button, .photo-slot { position: relative; }
+  .photo-slot { flex-direction: column; gap: 4px; text-align: center; padding: 6px; line-height: 1.3; }
+  .slot-no { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%;
+             background: white; border: 2.5px solid #d33; color: #d33; font-weight: 700; font-size: 13px; }
+  .photo-grid button .slot-no { position: absolute; top: 4px; left: 4px; }
+  .example { margin-top: 14px; padding: 12px; border: 1px solid var(--border); border-radius: 12px; background: #fafbfc; }
+  .example-title { font-weight: 700; margin-bottom: 8px; }
+  .example-title span { font-weight: 400; color: var(--muted); font-size: 14px; }
+  .example-list { margin: 8px 0 0; padding-left: 22px; font-size: 15px; color: var(--muted); }
+  .example-list li::marker { color: #d33; font-weight: 700; }
+  .viewer { position: fixed; inset: 0; background: #000; z-index: 200; display: flex; flex-direction: column; }
+  .viewer img { flex: 1; min-height: 0; width: 100%; object-fit: contain; }
+  .viewer .bar { display: flex; gap: 8px; padding: 12px; align-items: center; color: #ddd; font-size: 14px; }
+  .viewer .bar button, .viewer .bar a { min-height: 44px; }
+  .viewer .bar a { display: inline-flex; align-items: center; padding: 0 14px; border-radius: 12px; border: 1px solid #888; color: #eee; text-decoration: none; }
   /* [2026-11-17] 판례 검색: 내 상황과 가까운 가감 요소·판례 */
   .matched { margin-top: 8px; padding: 10px 12px; background: var(--primary-soft); border-radius: 10px; font-size: 16px; }
   .matched ul { margin: 6px 0 0; padding-left: 18px; }
   .matched li { margin-bottom: 4px; }
+  .cmp { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; font-size: 15px; }
+  .cmp > div { background: #f6f7f9; border-radius: 8px; padding: 8px 10px; }
+  .cmp > div > .sub:first-child { display: block; font-size: 12px; margin-bottom: 2px; }
   .loc-addr { font-weight: 700; font-size: 20px; line-height: 1.4; }
   .loc-quality { font-size: 15px; margin-top: 6px; }
   .loc-quality.good { color: var(--ok); } .loc-quality.mid { color: var(--warn); } .loc-quality.bad { color: var(--danger); }
@@ -258,7 +291,7 @@
    ====================================================================== */
 const STORE_KEY = "gaeshin_state_v2";
 const blankState = () => ({
-  screen: "home",           // home | danger | guide | summary | step | result | location | type | report | evidence | other | settlement | rag
+  screen: "home",           // home | danger | guide | summary | step | result | location | type | report | evidence | other | settlement | rag | ai
   started: false,
   dangerIndex: 0,
   stepIndex: 1,             // CHECKLIST.steps 의 인덱스 (0 = 위험 확인)
@@ -271,8 +304,13 @@ const blankState = () => ({
   location: null,           // {lat, lng, manual}
   memo: "",
   other: {},                // 상대방 정보 (F-05)
-  evidence: {},             // 촬영 체크 (F-04)
+  evidence: {},             // 촬영 체크 (F-04): 항목 → 끝났는지 (사진 수를 채웠거나 직접 체크)
+  evidenceManual: {},       // [2026-11-24] '다른 카메라 앱으로 찍었어요'로 직접 체크한 항목
+  photoCounts: {},          // [2026-11-24] 항목 → 저장된 사진 수 (사진 자체는 IndexedDB에)
+  evItem: null,             // [2026-11-24] 사진 화면에서 보고 있는 항목
   settlement: {},           // 합의 체크 (F-10)
+  aiText: "",               // [2026-11-28] AI에게 물어보기에 적은 글
+  aiResult: null,           // [2026-11-28] 마지막 AI 답 (손으로 한 결과와 섞지 않고 따로 보관 → 비교 카드)
   backTo: "home",
 });
 let S = blankState();
@@ -395,7 +433,7 @@ async function renderHome() {
 
     <button class="ask-ai" id="go-ai">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/><path d="M9.5 10a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.4v.3"/><path d="M12 17h.01"/></svg>
-      <span class="txt"><b>AI에게 <br>물어보기</b><span>다른 사고 과실 <br>찾아보기</span></span></button>
+      <span class="txt"><b>AI에게 <br>물어보기</b><span>상황을 말하면 <br>어떤 사고인지 알려줘요</span></span></button>
 
     <h2 class="section">2단계 · 사고 유형·보험</h2>
     <div class="stages">
@@ -404,8 +442,12 @@ async function renderHome() {
         <span class="body"><span class="name">사고 유형 확인</span>
         <span class="desc">${typeLabel ? esc(typeLabel) : !canType ? "차와 차 사고만 지원해요" : S.done.result ? "어떤 사고인지 확인하고 챙길 증거를 알려줘요" : "1차 대응을 마치면 열려요"}</span></span>
         ${typeLabel ? `<span class="chip ok">판정됨</span>` : `<span class="chip gray">${canType && S.done.result ? "미완료" : "대기"}</span>`}</button>
-      <button class="stage" id="go-settle">
+      <button class="stage" id="go-cases">
         <span class="num">7</span>
+        <span class="body"><span class="name">비슷한 판례 찾아보기</span><span class="desc">지금 정보로 비슷한 판례와 가감 요소를 보여줘요</span></span>
+        <span class="chip gray">참고</span></button>
+      <button class="stage" id="go-settle">
+        <span class="num">8</span>
         <span class="body"><span class="name">합의 체크리스트</span><span class="desc">며칠 뒤 다시 열어 확인해요</span></span>
         <span class="chip ${settleDone ? "" : "gray"}">${settleDone}/${settleTotal}</span></button>
     </div>
@@ -419,13 +461,14 @@ async function renderHome() {
     </div>
 
     <p style="text-align:center;margin-top:24px"><button class="link" id="reset">새 사고로 다시 시작</button></p>
-    <div id="reset-confirm" class="hidden card"><p>지금까지 기록이 지워져요. 다시 시작할까요?</p>
+    <div id="reset-confirm" class="hidden card"><p>지금까지 기록과 증거 사진이 이 기기에서 지워져요. 다시 시작할까요?</p>
       <div class="row"><button id="reset-no">아니요</button><button class="danger" id="reset-yes">다시 시작</button></div></div>`;
 
   document.getElementById("next-btn").onclick = nextAction;
   app.querySelectorAll("[data-stage]").forEach(b => b.onclick = () => STAGES[+b.dataset.stage].open());
   document.getElementById("go-type").onclick = () => go("type");
-  document.getElementById("go-ai").onclick = () => { S.backTo = "home"; go("rag"); };
+  document.getElementById("go-ai").onclick = () => { S.backTo = "home"; go("ai"); };
+  document.getElementById("go-cases").onclick = () => { S.backTo = "home"; go("rag"); };
   document.getElementById("go-settle").onclick = () => { S.backTo = "home"; go("settlement"); };
   document.getElementById("t-report").onclick = () => { S.backTo = "home"; go("report"); };
   document.getElementById("t-evidence").onclick = () => { S.backTo = "home"; go("evidence"); };
@@ -433,7 +476,7 @@ async function renderHome() {
   document.getElementById("t-loc").onclick = () => { S.backTo = "home"; go("location"); };
   document.getElementById("reset").onclick = () => document.getElementById("reset-confirm").classList.remove("hidden");
   document.getElementById("reset-no").onclick = () => document.getElementById("reset-confirm").classList.add("hidden");
-  document.getElementById("reset-yes").onclick = () => { const keep = { settlement: S.settlement }; S = Object.assign(blankState(), keep); save(); render(); };
+  document.getElementById("reset-yes").onclick = async () => { await clearPhotos(); const keep = { settlement: S.settlement }; S = Object.assign(blankState(), keep); save(); render(); };
 }
 
 function renderStart() {
@@ -898,6 +941,26 @@ function renderLocation(opts = {}) {
 /* ======================================================================
    화면: 증거 촬영 체크리스트 (별도 화면, 명세 3.7)
    ====================================================================== */
+// [2026-11-24] 항목별 필요한 사진 수와 찍는 요령. need 0 = 사진이 아닌 항목(체크만)
+//   항목 이름은 예전 체크 기록(S.evidence)의 키라서 바꾸지 않는다
+const EVIDENCE_SPEC = {
+  "양쪽 차 전체 (앞·뒤·옆, 10m 정도 떨어져서)": { need: 4, tip: "10m 정도 떨어져서 차 전체가 들어오게. 번호판이 보이면 더 좋아요.",
+    shots: ["내 차 뒤에서", "내 차 앞에서", "상대 차 뒤에서", "상대 차 앞에서"] },
+  "파손 부위 근접": { need: 2, tip: "부딪힌 부분을 가까이에서. 부딪힌 위치는 사고마다 달라요.",
+    shots: ["내 차 부딪힌 곳", "상대 차 부딪힌 곳"] },
+  "상대 차량 번호판": { need: 1, tip: "번호가 또렷하게 읽히게 정면에서.", shots: ["상대 차 번호판"] },
+  "차량 정지 위치와 차선 (도로 전체가 보이게)": { need: 2, tip: "차선과 두 차의 위치가 한 화면에 들어오게.",
+    shots: ["사고 차 뒤쪽 멀리서", "사고 차 앞쪽 멀리서"] },
+  "스키드마크·파편 위치": { need: 1, tip: "타이어 자국이나 파편이 없으면 체크만 하고 넘어가도 돼요.", shots: ["타이어 자국·파편"] },
+  "신호등·표지판·교차로 형태": { need: 1, tip: "신호등이나 표지판이 없다면 '없다'는 게 보이게 찍어요.", shots: ["신호등·표지판"] },
+  "구급차 도착 시각 기록": { need: 0, tip: "사진 대신 시각을 메모에 적어 두세요.", shots: [] },
+  "상대 차량 이탈 방향": { need: 1, tip: "상대 차가 떠난 쪽 도로를.", shots: ["상대 차가 떠난 쪽"] },
+  "주변 CCTV 위치": { need: 1, tip: "근처 CCTV나 블랙박스 달린 차가 보이게.", shots: ["CCTV 위치"] },
+  "이륜차가 쓰러진 위치": { need: 1, tip: "이륜차를 세우기 전에, 쓰러진 위치와 차선이 보이게.", shots: ["쓰러진 이륜차"] },
+  "헬멧 착용 여부": { need: 1, tip: "헬멧이 있다면 헬멧을, 없다면 없는 상태가 보이게.", shots: ["헬멧"] },
+};
+function evidenceNeed(item) { return (EVIDENCE_SPEC[item] || { need: 0 }).need; }
+
 function evidenceItems() {
   const base = ["양쪽 차 전체 (앞·뒤·옆, 10m 정도 떨어져서)", "파손 부위 근접", "상대 차량 번호판",
     "차량 정지 위치와 차선 (도로 전체가 보이게)", "스키드마크·파편 위치", "신호등·표지판·교차로 형태"];
@@ -907,6 +970,152 @@ function evidenceItems() {
   if (S.ctx["상대종류"] === "이륜차") extra.push("이륜차가 쓰러진 위치", "헬멧 착용 여부");
   return base.concat(extra);
 }
+
+// 항목이 끝났는지 = 사진 수를 채웠거나 직접 체크했거나
+function updateEvidenceDone(item) {
+  const need = evidenceNeed(item);
+  const n = S.photoCounts[item] || 0;
+  S.evidence[item] = !!S.evidenceManual[item] || (need > 0 && n >= need);
+  const base = evidenceItems().slice(0, 6);
+  if (base.every(t => S.evidence[t])) S.ctx["현장사진촬영함"] = true;
+  save();
+}
+
+/* ---------- [2026-11-24] 예시 그림: 가상 차 그림 위에 찍을 위치를 빨간 번호 원으로 ----------
+   원 번호 = 위쪽 사진 칸 번호 (EVIDENCE_SPEC.shots 순서). 차는 위에서 내려다본 모습, 오른쪽이 앞 */
+const DG = { mine: "#dbe6ff", mineLine: "#2f5fdb", other: "#e6e8ee", otherLine: "#5d6472", road: "#f1f2f5", line: "#b8bdc8", red: "#d33" };
+function dgCar(x, y, label, mine) {
+  const f = mine ? DG.mine : DG.other, l = mine ? DG.mineLine : DG.otherLine;
+  return `<g><rect x="${x}" y="${y}" width="72" height="34" rx="9" fill="${f}" stroke="${l}" stroke-width="2"/>
+    <rect x="${x + 46}" y="${y + 5}" width="12" height="24" rx="3" fill="#fff" stroke="${l}"/>
+    <rect x="${x + 10}" y="${y + 6}" width="9" height="22" rx="3" fill="#fff" stroke="${l}"/>
+    <text x="${x + 36}" y="${y + 52}" text-anchor="middle" font-size="12" fill="#333">${label}</text></g>`;
+}
+function dgRing(cx, cy, n, r = 13) {
+  return `<g><circle cx="${cx}" cy="${cy}" r="${r}" fill="#fff" stroke="${DG.red}" stroke-width="3"/>
+    <text x="${cx}" y="${cy + 4.5}" text-anchor="middle" font-size="13" font-weight="700" fill="${DG.red}">${n}</text></g>`;
+}
+function dgSpot(cx, cy, r, n) {   // 부위를 감싸는 큰 빨간 원 + 번호
+  return `<circle cx="${cx}" cy="${cy}" r="${r}" fill="none" stroke="${DG.red}" stroke-width="3"/>${dgRing(cx + r * 0.72, cy - r * 0.72, n, 11)}`;
+}
+function dgRoad(y = 50, h = 90, dashed = true) {
+  return `<rect x="0" y="${y}" width="320" height="${h}" fill="${DG.road}"/>
+    <line x1="0" y1="${y}" x2="320" y2="${y}" stroke="${DG.line}" stroke-width="2"/>
+    <line x1="0" y1="${y + h}" x2="320" y2="${y + h}" stroke="${DG.line}" stroke-width="2"/>
+    ${dashed ? `<line x1="0" y1="${y + h / 2}" x2="320" y2="${y + h / 2}" stroke="${DG.line}" stroke-width="2" stroke-dasharray="12 10"/>` : ""}`;
+}
+function evidenceDiagram(item) {
+  const svg = (body, h = 190) => `<svg viewBox="0 0 320 ${h}" role="img" aria-label="${esc(item)} 찍는 위치 예시" style="width:100%;height:auto;display:block">${body}</svg>`;
+  switch (item) {
+    case "양쪽 차 전체 (앞·뒤·옆, 10m 정도 떨어져서)":
+      return svg(dgRoad(45, 95) + dgCar(48, 98, "내 차", true) + dgCar(180, 98, "상대 차", false)
+        + dgRing(22, 115, 1) + dgRing(140, 75, 2) + dgRing(158, 155, 3) + dgRing(296, 115, 4)
+        + `<text x="160" y="30" text-anchor="middle" font-size="12" fill="#5d6472">번호 = 서서 찍는 위치 (차에서 10m 정도)</text>`);
+    case "파손 부위 근접":
+      // 부딪힌 뒤 조금 떨어진 모습으로 그려서 두 부위의 원이 겹치지 않게
+      return svg(dgRoad(45, 95) + dgCar(46, 98, "내 차", true) + dgCar(178, 98, "상대 차", false)
+        + `<path d="M140 104 l8 8 l-6 2 l8 8" stroke="#e08a00" stroke-width="3" fill="none"/>`
+        + dgSpot(116, 115, 22, 1) + dgSpot(184, 115, 22, 2)
+        + `<text x="160" y="30" text-anchor="middle" font-size="12" fill="#5d6472">예) 뒤에서 받은 사고: 내 차 앞 ① · 상대 차 뒤 ②</text>`);
+    case "상대 차량 번호판":   // 뒤에서 본 차
+      return svg(`<rect x="70" y="40" width="180" height="40" rx="18" fill="${DG.other}" stroke="${DG.otherLine}" stroke-width="2"/>
+        <rect x="50" y="72" width="220" height="72" rx="14" fill="${DG.other}" stroke="${DG.otherLine}" stroke-width="2"/>
+        <rect x="62" y="86" width="40" height="16" rx="4" fill="#f6c9c9" stroke="${DG.otherLine}"/>
+        <rect x="218" y="86" width="40" height="16" rx="4" fill="#f6c9c9" stroke="${DG.otherLine}"/>
+        <rect x="125" y="110" width="70" height="22" rx="3" fill="#fff" stroke="#333"/>
+        <text x="160" y="126" text-anchor="middle" font-size="12" fill="#333">12가 3456</text>
+        <rect x="70" y="144" width="30" height="20" rx="4" fill="#555"/><rect x="220" y="144" width="30" height="20" rx="4" fill="#555"/>`
+        + dgSpot(160, 121, 30, 1) + `<text x="160" y="185" text-anchor="middle" font-size="12" fill="#5d6472">뒤에서 본 모습 · 앞 번호판도 같아요</text>`, 195);
+    case "차량 정지 위치와 차선 (도로 전체가 보이게)":
+      return svg(dgRoad(45, 95) + dgCar(105, 54, "", true) + `<g transform="rotate(12 200 120)">${dgCar(165, 100, "", false)}</g>`
+        + `<line x1="30" y1="95" x2="95" y2="80" stroke="${DG.red}" stroke-width="2" stroke-dasharray="5 4"/>
+           <line x1="290" y1="95" x2="245" y2="115" stroke="${DG.red}" stroke-width="2" stroke-dasharray="5 4"/>`
+        + dgRing(20, 98, 1) + dgRing(300, 92, 2)
+        + `<text x="160" y="30" text-anchor="middle" font-size="12" fill="#5d6472">멀리서, 차선 · 두 차 위치가 한 화면에</text>`);
+    case "스키드마크·파편 위치":
+      return svg(dgRoad(45, 95) + dgCar(200, 98, "사고 차", true)
+        + `<path d="M40 104 C 100 106, 150 108, 200 104" stroke="#444" stroke-width="5" fill="none" opacity=".55"/>
+           <path d="M40 126 C 100 128, 150 130, 200 126" stroke="#444" stroke-width="5" fill="none" opacity=".55"/>
+           <circle cx="150" cy="80" r="3" fill="#666"/><circle cx="162" cy="74" r="2.5" fill="#666"/><circle cx="140" cy="70" r="2" fill="#666"/>`
+        + dgSpot(120, 105, 42, 1) + `<text x="160" y="30" text-anchor="middle" font-size="12" fill="#5d6472">타이어 자국 · 흩어진 파편</text>`);
+    case "신호등·표지판·교차로 형태":
+      return svg(`<rect x="0" y="70" width="320" height="70" fill="${DG.road}"/><rect x="125" y="0" width="70" height="190" fill="${DG.road}"/>
+        <line x1="0" y1="70" x2="125" y2="70" stroke="${DG.line}" stroke-width="2"/><line x1="195" y1="70" x2="320" y2="70" stroke="${DG.line}" stroke-width="2"/>
+        <line x1="0" y1="140" x2="125" y2="140" stroke="${DG.line}" stroke-width="2"/><line x1="195" y1="140" x2="320" y2="140" stroke="${DG.line}" stroke-width="2"/>
+        <rect x="212" y="22" width="34" height="14" rx="4" fill="#333"/>
+        <circle cx="219" cy="29" r="4" fill="#e55"/><circle cx="229" cy="29" r="4" fill="#ec4"/><circle cx="239" cy="29" r="4" fill="#4b6"/>
+        <line x1="229" y1="36" x2="229" y2="66" stroke="#333" stroke-width="3"/>`
+        + dgCar(30, 88, "", true) + dgSpot(229, 32, 24, 1)
+        + `<text x="60" y="175" font-size="12" fill="#5d6472">교차로 모양 + 신호등·표지판</text>`);
+    case "상대 차량 이탈 방향":
+      return svg(dgRoad(45, 95) + dgCar(40, 98, "내 차", true)
+        + `<path d="M140 72 L 240 72" stroke="${DG.otherLine}" stroke-width="3" marker-end="url(#ev-arrow)"/>
+           <defs><marker id="ev-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="${DG.otherLine}"/></marker></defs>
+           <text x="160" y="30" text-anchor="middle" font-size="12" fill="#5d6472">상대 차가 떠난 쪽 도로</text>`
+        + dgSpot(272, 82, 32, 1));
+    case "주변 CCTV 위치":
+      return svg(dgRoad(90, 80) + `<line x1="250" y1="85" x2="250" y2="30" stroke="#555" stroke-width="4"/>
+        <rect x="222" y="24" width="30" height="14" rx="3" fill="#555"/><rect x="214" y="27" width="10" height="8" rx="2" fill="#777"/>`
+        + dgCar(60, 112, "사고 차", true) + dgSpot(236, 32, 24, 1)
+        + `<text x="40" y="40" font-size="12" fill="#5d6472">길가 기둥 · 건물 벽의 CCTV</text>`);
+    case "이륜차가 쓰러진 위치":
+      return svg(dgRoad(45, 95) + `<g transform="rotate(-25 160 112)"><circle cx="130" cy="112" r="13" fill="none" stroke="#444" stroke-width="4"/>
+        <circle cx="190" cy="112" r="13" fill="none" stroke="#444" stroke-width="4"/><path d="M130 112 L150 98 L178 98 L190 112" stroke="#444" stroke-width="4" fill="none"/></g>`
+        + dgSpot(160, 108, 46, 1) + `<text x="160" y="30" text-anchor="middle" font-size="12" fill="#5d6472">세우기 전에, 쓰러진 위치와 차선이 보이게</text>`);
+    case "헬멧 착용 여부":
+      return svg(`<path d="M110 130 C 110 70, 210 70, 210 130 Z" fill="${DG.other}" stroke="${DG.otherLine}" stroke-width="3"/>
+        <path d="M160 130 L 160 108 L 212 108" stroke="${DG.otherLine}" stroke-width="3" fill="none"/>
+        <rect x="104" y="128" width="112" height="10" rx="4" fill="${DG.otherLine}"/>` + dgSpot(160, 108, 58, 1), 190);
+    default:
+      return "";
+  }
+}
+
+/* ---------- 사진 저장소 (IndexedDB, 이 브라우저에만 저장. 서버로 보내지 않음) ---------- */
+const PHOTO_DB = "gaeshin_photos", PHOTO_STORE = "photos";
+let photoDbPromise = null;
+function photoDB() {
+  if (!photoDbPromise) photoDbPromise = new Promise((resolve, reject) => {
+    if (!window.indexedDB) return reject(new Error("이 브라우저는 사진 저장을 지원하지 않아요"));
+    const req = indexedDB.open(PHOTO_DB, 1);
+    req.onupgradeneeded = () => {
+      const st = req.result.createObjectStore(PHOTO_STORE, { keyPath: "id", autoIncrement: true });
+      st.createIndex("item", "item");
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  return photoDbPromise;
+}
+function photoTx(mode, fn) {
+  return photoDB().then(db => new Promise((resolve, reject) => {
+    const tx = db.transaction(PHOTO_STORE, mode);
+    const out = fn(tx.objectStore(PHOTO_STORE));
+    tx.oncomplete = () => resolve(out && "result" in out ? out.result : undefined);
+    tx.onerror = () => reject(tx.error);
+  }));
+}
+async function addPhotos(item, files) {
+  const list = [...files].filter(f => f.type.startsWith("image/"));
+  for (const f of list) {   // 원본 그대로 저장 (증거라서 압축하지 않음, 촬영 정보도 유지)
+    await photoTx("readwrite", st => st.add({ item, blob: f, type: f.type, name: f.name || "photo.jpg", at: new Date().toISOString() }));
+  }
+  try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}   // 브라우저가 임의로 지우지 않게 요청
+  return list.length;
+}
+function listPhotos(item) {
+  return photoTx("readonly", st => st.index("item").getAll(item));
+}
+function deletePhoto(id) { return photoTx("readwrite", st => st.delete(id)); }
+function clearPhotos() { return photoTx("readwrite", st => st.clear()).catch(() => {}); }
+async function refreshPhotoCounts() {
+  const all = await photoTx("readonly", st => st.getAll());
+  const counts = {};
+  (all || []).forEach(p => { counts[p.item] = (counts[p.item] || 0) + 1; });
+  S.photoCounts = counts;
+  Object.keys(EVIDENCE_SPEC).forEach(updateEvidenceDone);
+}
+
 // [피드백 반영 2026-11-16] 증거 촬영 진행 상황 (k/n)
 function evidenceProgress() {
   const items = evidenceItems();
@@ -925,17 +1134,109 @@ function taskTile(id, icon, name, desc, done, total) {
 
 function renderEvidence() {
   const items = evidenceItems();
+  const total = items.reduce((n, t) => n + (S.photoCounts[t] || 0), 0);
   app.innerHTML = `<div class="card"><h2>증거 촬영 체크리스트</h2>
-    <p class="sub">사진은 이 기기에만 있고 서버로 보내지 않아요. 찍은 항목만 체크하세요.</p>
+    <p class="sub">항목을 눌러 사진을 찍으면 필요한 수를 채웠을 때 자동으로 체크돼요. 사진은 이 기기에만 저장되고 서버로 보내지 않아요.</p>
     ${S.ctx["도로위에차량정차중"] ? `<div class="notice">고속도로나 차로 위라면 가드레일 밖이 안전할 때만 찍으세요.</div>` : ""}
-    ${items.map((t, i) => `<label class="item"><input type="checkbox" data-ev="${i}" ${S.evidence[t] ? "checked" : ""}><span>${esc(t)}</span></label>`).join("")}
+    ${items.map((t, i) => {
+      const need = evidenceNeed(t), n = S.photoCounts[t] || 0;
+      return `<div class="ev-row">
+        <input type="checkbox" data-ev="${i}" ${S.evidence[t] ? "checked" : ""} aria-label="${esc(t)} 완료">
+        <span class="body"><span>${esc(t)}</span>${need ? `<small>사진 ${n}/${need}장</small>` : `<small>사진 없이 체크</small>`}</span>
+        ${need ? `<button class="open ${n >= need ? "full" : ""}" data-open="${i}">${n ? "📷 보기" : "📷 찍기"}</button>` : ""}
+      </div>`;
+    }).join("")}
+    <p class="sub" style="margin:12px 0 0">저장된 사진 ${total}장</p>
     </div><button class="big primary" id="done">완료</button>`;
   app.querySelectorAll("[data-ev]").forEach(cb => cb.onchange = () => {
-    S.evidence[items[+cb.dataset.ev]] = cb.checked;
-    S.ctx["현장사진촬영함"] = items.slice(0, 6).every(t => S.evidence[t]) || S.ctx["현장사진촬영함"] === true;
-    save();
+    const t = items[+cb.dataset.ev];
+    S.evidenceManual[t] = cb.checked;      // 직접 체크 = 다른 카메라 앱으로 찍었거나 해당 없음
+    updateEvidenceDone(t); render();
   });
+  app.querySelectorAll("[data-open]").forEach(b => b.onclick = () => { S.evItem = items[+b.dataset.open]; go("evidence-item"); });
   document.getElementById("done").onclick = () => go(S.backTo || "home");
+}
+
+// [2026-11-24] 항목 하나의 사진 화면: 찍기 · 앨범에서 고르기 · 보기 · 지우기
+let photoUrls = [];
+async function renderEvidenceItem() {
+  const item = S.evItem;
+  const spec = EVIDENCE_SPEC[item] || { need: 0, tip: "" };
+  photoUrls.forEach(u => URL.revokeObjectURL(u)); photoUrls = [];
+  let photos = [], dbError = null;
+  try { photos = await listPhotos(item); } catch (e) { dbError = e; }
+  S.photoCounts[item] = photos.length; updateEvidenceDone(item);
+  const slots = Math.max(0, spec.need - photos.length);
+  app.innerHTML = `<div class="card">
+      <div class="category">증거 사진 · ${photos.length}/${spec.need}장</div>
+      <h2>${esc(item)}</h2>
+      <p class="sub">${esc(spec.tip)}</p>
+      ${dbError ? `<div class="warn-box"><div class="title">이 브라우저에서는 사진을 저장할 수 없어요</div>
+        휴대폰 기본 카메라로 찍고, 체크리스트에서 직접 체크해 주세요.<br><span class="why">${esc(dbError.message)}</span></div>` : ""}
+      <h3 style="margin:14px 0 0">내가 찍은 사진</h3>
+      <div class="photo-grid">
+        ${photos.map((p, i) => { const u = URL.createObjectURL(p.blob); photoUrls.push(u);
+          return `<button data-view="${i}" aria-label="사진 ${i + 1} 크게 보기"><img src="${u}" alt="" loading="lazy">
+            ${i < spec.need ? `<span class="slot-no">${i + 1}</span>` : ""}</button>`; }).join("")}
+        ${Array.from({ length: slots }, (_, k) => { const i = photos.length + k;
+          return `<div class="photo-slot"><span class="slot-no">${i + 1}</span>${esc((spec.shots || [])[i] || "")}</div>`; }).join("")}
+      </div>
+      ${dbError ? "" : `<div class="row">
+        <label class="btn-like primary"><input type="file" accept="image/*" capture="environment" id="ph-cam" hidden>📷 카메라로 찍기</label>
+        <label class="btn-like"><input type="file" accept="image/*" multiple id="ph-pick" hidden>🖼 앨범에서 선택</label>
+      </div>`}
+      ${evidenceDiagram(item) ? `<div class="example">
+        <div class="example-title">이렇게 찍어요 <span>· 빨간 번호 = 위 사진 칸 번호</span></div>
+        ${evidenceDiagram(item)}
+        ${(spec.shots || []).length > 1 ? `<ol class="example-list">${spec.shots.map(t => `<li>${esc(t)}</li>`).join("")}</ol>` : ""}
+      </div>` : ""}
+      <p class="sub" id="ph-status" style="margin:10px 0 0">사진은 이 브라우저에만 저장돼요. 브라우저 데이터를 지우면 함께 사라지니, 중요한 사진은 휴대폰 앨범에도 남겨 두세요.</p>
+      <label class="item" style="margin-top:8px"><input type="checkbox" id="ph-manual" ${S.evidenceManual[item] ? "checked" : ""}>
+        <span>다른 카메라 앱으로 찍었어요 (여기 사진 없이 완료 처리)</span></label>
+    </div>
+    <button class="big" id="back">목록으로</button>`;
+
+  const onFiles = async (input) => {
+    if (!input.files || !input.files.length) return;
+    document.getElementById("ph-status").textContent = "저장하는 중이에요…";
+    try { await addPhotos(item, input.files); } catch (e) { document.getElementById("ph-status").textContent = "저장하지 못했어요: " + e.message; return; }
+    renderEvidenceItem();
+  };
+  const cam = document.getElementById("ph-cam"), pick = document.getElementById("ph-pick");
+  if (cam) cam.onchange = () => onFiles(cam);
+  if (pick) pick.onchange = () => onFiles(pick);
+  document.getElementById("ph-manual").onchange = (e) => { S.evidenceManual[item] = e.target.checked; updateEvidenceDone(item); };
+  app.querySelectorAll("[data-view]").forEach(b => b.onclick = () => openPhotoViewer(photos, +b.dataset.view));
+  document.getElementById("back").onclick = () => go("evidence");
+}
+
+function openPhotoViewer(photos, index) {
+  const p = photos[index];
+  const url = URL.createObjectURL(p.blob);
+  const v = document.createElement("div");
+  v.className = "viewer"; v.setAttribute("role", "dialog");
+  const when = new Date(p.at).toLocaleString("ko-KR");
+  v.innerHTML = `<div class="bar"><span style="flex:1">${index + 1} / ${photos.length} · ${esc(when)} 저장</span>
+      <button id="pv-close">닫기</button></div>
+    <img src="${url}" alt="증거 사진 ${index + 1}">
+    <div class="bar">
+      ${index > 0 ? `<button id="pv-prev">‹ 이전</button>` : ""}
+      ${index < photos.length - 1 ? `<button id="pv-next">다음 ›</button>` : ""}
+      <span style="flex:1"></span>
+      <a href="${url}" download="${esc(p.name)}">기기에 저장</a>
+      <button class="danger" id="pv-del">지우기</button>
+    </div>`;
+  document.body.appendChild(v);
+  const close = () => { URL.revokeObjectURL(url); v.remove(); };
+  v.querySelector("#pv-close").onclick = close;
+  const prev = v.querySelector("#pv-prev"), next = v.querySelector("#pv-next");
+  if (prev) prev.onclick = () => { close(); openPhotoViewer(photos, index - 1); };
+  if (next) next.onclick = () => { close(); openPhotoViewer(photos, index + 1); };
+  const del = v.querySelector("#pv-del");
+  del.onclick = async () => {
+    if (del.dataset.sure !== "1") { del.dataset.sure = "1"; del.textContent = "정말 지울까요?"; return; }   // 두 번 눌러야 지워짐
+    await deletePhoto(p.id); close(); renderEvidenceItem();
+  };
 }
 
 /* ======================================================================
@@ -1004,7 +1305,7 @@ async function renderReport() {
     `상황: ${situ.join(", ") || "-"}`,
     `완료한 행동: ${done.join(" / ") || "-"}`,
     `안 한 행동: ${notDone.join(" / ") || "-"}`,
-    `촬영한 항목: ${Object.keys(S.evidence).filter(k => S.evidence[k]).join(" / ") || "-"}`,
+    `촬영한 항목: ${Object.keys(S.evidence).filter(k => S.evidence[k]).map(k => S.photoCounts[k] ? `${k} ${S.photoCounts[k]}장` : k).join(" / ") || "-"}`,
     `상대방: ${["차량번호", "이름", "연락처", "보험사", "차종색상"].map(k => o[k] ? `${k === "차종색상" ? "차종·색상" : k} ${o[k]}` : "").filter(Boolean).join(", ") || "-"}`,
     o["메모"] ? `상대 관련 메모: ${o["메모"]}` : "",
     `메모: ${S.memo || "-"}`,
@@ -1032,6 +1333,20 @@ const STATUS = {
   needs_check: ["확인 필요", "warn"], unanswered: ["미응답", "gray"],
 };
 
+// [2026-11-28] 판정에 쓴 답 목록 (답 바꾸기로 그 질문부터 다시)
+function answeredBlock(r) {
+  const list = r.answered_questions || [];
+  if (!list.length) return "";
+  return `<div class="card"><details><summary><b>판정에 쓴 답 ${list.length}개</b></summary>
+    ${list.map(q => `<div class="fact"><div class="q">${esc(q.text)}</div>
+      <div class="effect">→ ${esc(q.label)}</div>
+      <button class="link" data-qreset="${esc(q.id)}">답 바꾸기</button></div>`).join("")}</details></div>`;
+}
+function forgetAnswer(id) {
+  delete S.typeAnswers[id];
+  if (id === "place") delete S.ctx["사고장소"];
+}
+
 async function renderType() {
   let r;
   try { r = await api("/api/advice/type", { context: S.ctx, answers: S.typeAnswers }); }
@@ -1044,6 +1359,7 @@ async function renderType() {
     app.innerHTML = `<div class="card"><p class="sub">사고 유형 확인 · ${esc(q.code || "")}</p>
       <div class="question">${esc(q.text)}</div>
       <div class="options">${q.options.map(o => `<button data-ans="${esc(o.value)}">${esc(o.label)}</button>`).join("")}</div></div>
+      ${answeredBlock(r)}
       <div class="row">${backBtn}</div>`;
     app.querySelectorAll("[data-ans]").forEach(b => b.onclick = () => {
       S.typeAnswers[q.id] = b.dataset.ans;
@@ -1076,10 +1392,14 @@ async function renderType() {
           <button class="link" data-reset="${esc(f.fact)}">답 바꾸기</button></div>`).join("")}</div>` : ""}
       ${!nf ? `<div class="card"><h3 style="margin-top:0">챙길 증거</h3><ul class="plain">${r.evidence.map(e => `<li>${esc(e)}</li>`).join("")}</ul>
         <h3>보험사에 물어볼 것</h3><ul class="plain">${r.ask_insurer.map(e => `<li>${esc(e)}</li>`).join("")}</ul></div>
-        <div class="row" style="margin-bottom:12px"><button id="rag-btn">AI에게 물어보기</button><button id="settle-btn">합의 체크리스트</button></div>` : ""}
+        <div class="row" style="margin-bottom:12px"><button id="rag-btn">비슷한 판례 찾아보기</button><button id="settle-btn">합의 체크리스트</button></div>` : ""}
+      ${!nf && S.aiResult && S.aiResult.ai_result ? `<div id="cmp-slot"></div>` : ""}
+      ${answeredBlock(r)}
       <div class="row">${backBtn}<button id="restart">유형 질문 처음부터</button></div>`;
+    const slot = document.getElementById("cmp-slot");
+    if (slot) loadEval().then(() => { slot.innerHTML = compareCard(handOutcome(), S.aiResult.ai_result, "type"); bindCompare(slot); });
     app.querySelectorAll("[data-fact]").forEach(b => b.onclick = () => { S.typeAnswers[b.dataset.fact] = b.dataset.v; save(); render(); });
-    app.querySelectorAll("[data-reset]").forEach(b => b.onclick = () => { delete S.typeAnswers[b.dataset.reset]; save(); render(); });
+    app.querySelectorAll("[data-reset]").forEach(b => b.onclick = () => { forgetAnswer(b.dataset.reset); save(); render(); });
     document.getElementById("restart").onclick = () => { S.typeAnswers = {}; delete S.ctx["사고장소"]; save(); render(); };
     const rb = document.getElementById("rag-btn"); if (rb) rb.onclick = () => { S.backTo = "type"; go("rag"); };
     const sb = document.getElementById("settle-btn"); if (sb) sb.onclick = () => { S.backTo = "type"; go("settlement"); };
@@ -1090,25 +1410,25 @@ async function renderType() {
       <div class="row">${backBtn}<button class="primary" id="settle-btn">합의 체크리스트</button></div>`;
     document.getElementById("settle-btn").onclick = () => { S.backTo = "type"; go("settlement"); };
   }
+  app.querySelectorAll("[data-qreset]").forEach(b => b.onclick = () => { forgetAnswer(b.dataset.qreset); save(); render(); });
   document.getElementById("t-back").onclick = () => {
     const keys = Object.keys(S.typeAnswers);
-    if (!keys.length) return go("result");
-    const last = keys[keys.length - 1];
-    delete S.typeAnswers[last];
-    if (last === "place") delete S.ctx["사고장소"];
+    if (!keys.length) return go(S.backTo === "ai" ? "ai" : "result");
+    forgetAnswer(keys[keys.length - 1]);
     save(); render();
   };
 }
 
 /* ======================================================================
-   2단계: AI에게 물어보기 = 판례 벡터 검색 (명세 4.8 / F-09) — 메인 화면과 사고 유형 결과에서 들어옴
+   2단계: 비슷한 판례 찾아보기 = 판례 벡터 검색 (명세 4.8 / F-09) — 메인 화면과 사고 유형 결과에서 들어옴
    [2026-10-31] AI 설명 생성(Claude API)은 보류로 제거. 판례 카드와 '내 사고 정보'만 보여준다
+   [2026-11-28] 이름을 'AI에게 물어보기' → '비슷한 판례 찾아보기'로 바꿈. 'AI에게 물어보기'는 아래 renderAi (유형 판단)
    ====================================================================== */
 function renderRag() {
   const type = S.typeResult?.accident_type;
   const hasCase = Object.keys(S.typeAnswers || {}).length > 0;   // 판정 질문에 답한 게 있으면 '내 사고 요약'을 함께 보낸다
   app.innerHTML = `<div class="notice">참고용 정보이며 실제 과실비율은 보험사·분쟁심의위원회·법원 판단에 따라 달라집니다.</div>
-    <div class="card"><h2>AI에게 물어보기</h2>
+    <div class="card"><h2>비슷한 판례 찾아보기</h2>
       <p class="sub">${hasCase
         ? `사고 유형 확인에서 답한 내용(${type ? esc(type.label) : "판정 중"})으로 비슷한 과실비율 판례를 찾아요. 더 적고 싶은 상황이 있으면 적고, 비워두고 눌러도 돼요.`
         : "사고 상황을 적으면 비슷한 사고의 과실비율 판례를 찾아줘요. 사고 유형 확인을 먼저 하면 상황을 다시 안 적어도 돼요."}</p>
@@ -1165,6 +1485,166 @@ function renderRag() {
 }
 
 /* ======================================================================
+   2단계: AI에게 물어보기 [2026-11-28]
+   상황을 글로 적으면 → 비슷한 판례 검색(R) + AI(Claude)가 어떤 사고인지 판단(G)
+   → 글에서 알 수 있는 판정 질문 답을 미리 채움 → '이 답으로 자세히 보기'로 사고 유형 확인에 넘겨
+   남은 질문만 답하게 한다. 최종 유형과 과실 안내는 규칙(사고 유형 확인)이 정한다.
+   ====================================================================== */
+const OTHER_PARTY = [["차", "다른 자동차"], ["이륜차", "오토바이·자전거·킥보드"], ["사람", "사람(보행자)"], ["없음", "상대 없음"]];
+const CONF = { high: ["확신 높음", "ok"], medium: ["확신 보통", ""], low: ["확신 낮음", "gray"] };
+let AI_EVAL = null;   // scripts/eval_ai.py 로 잰 'AI 결과 == 손으로 한 결과' 비율 (data/eval_result.json)
+function loadEval() {
+  return AI_EVAL ? Promise.resolve(AI_EVAL) : api("/api/advice/ai/eval").then(e => (AI_EVAL = e)).catch(() => (AI_EVAL = { available: false }));
+}
+
+// 손으로 한 사고 유형 확인 결과 (판정이 끝났을 때만)
+function handOutcome() {
+  const r = S.typeResult;
+  if (!r || r.status !== "classified") return null;
+  const g = r.fault_guide;
+  return { type: r.accident_type, base: g.base, base_source: g.base_source,
+           effects: g.facts.filter(f => f.status === "applies").map(f => ({ fact: f.fact, question: f.question, effect: f.effect })) };
+}
+
+// [2026-11-28 저녁] 손으로 한 결과와 AI 결과를 섞지 않고 나란히. 정확도를 함께 보여주고 믿을 쪽은 사용자가 고른다
+function compareCard(hand, ai, from) {
+  if (!ai || !ai.type) return "";
+  if (!hand) return `<div class="card"><h3 style="margin-top:0">손으로 한 결과와 비교하기</h3>
+    <p class="sub" style="margin:0 0 10px">사고 유형 확인 질문에 직접 답하면, 그 결과와 AI 결과를 나란히 비교해 보여줘요.</p>
+    ${evalLine()}<button class="big" id="cmp-hand">손으로 확인하기</button></div>`;
+  const same = {
+    type: hand.type.id === ai.type.id,
+    base: hand.type.id === ai.type.id && hand.base === ai.base,
+    effects: JSON.stringify(hand.effects.map(e => e.fact).sort()) === JSON.stringify(ai.effects.map(e => e.fact).sort()),
+  };
+  const mark = ok => ok ? `<span class="chip ok">같음</span>` : `<span class="chip danger">다름</span>`;
+  const eff = list => list.length ? `<ul class="plain" style="margin:0">${list.map(e => `<li>${esc(e.question)}</li>`).join("")}</ul>` : `<span class="sub">없음</span>`;
+  const row = (title, ok, h, a) => `<div class="fact"><div class="q">${title} ${mark(ok)}</div>
+    <div class="cmp"><div><span class="sub">손으로</span>${h}</div><div><span class="sub">AI</span>${a}</div></div></div>`;
+  const allSame = same.type && same.base && same.effects;
+  return `<div class="card"><h3 style="margin-top:0">손으로 한 결과 vs AI 결과</h3>
+    ${row("사고 유형", same.type, `<b>${esc(hand.type.label)}</b>`, `<b>${esc(ai.type.label)}</b>`)}
+    ${row("기본 과실", same.base, `${esc(hand.base || "-")}<div class="sub">${esc(hand.base_source || "")}</div>`, `${esc(ai.base || "-")}<div class="sub">${esc(ai.base_source || "")}</div>`)}
+    ${row("해당된 가감 요소", same.effects, eff(hand.effects), eff(ai.effects))}
+    <p style="margin:6px 0 10px">${allSame ? "두 결과가 같아요." : "두 결과가 달라요. 아래 정확도와 각자 답한 내용을 보고 어느 쪽을 믿을지 판단해 주세요."}
+      손으로 한 결과는 <b>내가 고른 답 그대로</b>의 규칙 판정이고, AI 결과는 <b>AI가 글을 읽고 뽑은 답</b>으로 낸 판정이에요.</p>
+    ${evalLine()}
+    ${from === "type" ? `<button class="link" id="cmp-ai">AI 결과 자세히 보기</button>` : ""}</div>`;
+}
+function evalLine() {
+  const e = AI_EVAL;
+  if (!e || !e.available || !e.accident_cases) return "";
+  const n = e.accident_cases;
+  return `<div class="matched" style="margin-bottom:10px"><b>AI 정확도</b> (직접 만든 테스트 문장 ${n}개에서 AI 결과가 손으로 한 결과와 같았던 수)
+    <ul><li>사고 유형 ${e.type_ok}/${n} · 기본 과실 ${e.base_ok}/${n} · 가감 요소까지 ${e.effects_ok}/${n}</li>
+    <li class="sub">${esc(e.measured_at)} 측정${e.method !== "AI" ? ` · ${esc(e.method)}로 잰 값` : ""}. 실제 사고 글은 더 어려울 수 있어요.</li></ul></div>`;
+}
+function bindCompare(root) {
+  const h = root.querySelector("#cmp-hand"); if (h) h.onclick = () => { S.backTo = "ai"; go("type"); };
+  const a = root.querySelector("#cmp-ai"); if (a) a.onclick = () => { S.backTo = "type"; go("ai"); };
+}
+
+function renderAi() {
+  const needOther = !S.ctx["상대종류"];
+  app.innerHTML = `<div class="notice">적은 글은 사고 유형 판단을 위해 AI(Claude)로 보내져요. 차량번호·이름·연락처는 적지 마세요.</div>
+    <div class="card"><h2>AI에게 물어보기</h2>
+      <p class="sub">어디서, 어떻게 부딪혔는지 적으면 AI가 어떤 사고인지와 과실 기준을 알려줘요. 손으로 한 사고 유형 확인과는 따로 보여주고, 둘 다 했으면 나란히 비교해요.</p>
+      ${needOther ? `<p style="margin:0 0 6px"><b>무엇과 부딪혔나요?</b></p>
+        <div class="options" style="margin:0 0 12px">${OTHER_PARTY.map(([v, l]) => `<button data-other="${v}">${l}</button>`).join("")}</div>` : ""}
+      <textarea id="ai-input" placeholder="예) 고속도로 2차로에서 차가 고장 나서 서 있었는데 뒤차가 받았어요. 밤이었고 삼각대는 못 세웠어요.">${esc(S.aiText || "")}</textarea>
+      <p class="sub" id="ai-err" style="color:var(--danger)"></p>
+      <button class="primary" id="ai-go" style="width:100%">AI에게 물어보기</button></div>
+    <div id="ai-out"></div>
+    <button class="big" id="back">돌아가기</button>`;
+  app.querySelectorAll("[data-other]").forEach(b => b.onclick = () => {
+    S.ctx["상대종류"] = b.dataset.other; save();
+    app.querySelectorAll("[data-other]").forEach(x => x.classList.toggle("selected", x === b));
+  });
+  const out = document.getElementById("ai-out");
+  if (S.aiResult) loadEval().then(() => { if (S.screen === "ai" && !out.dataset.fresh) showAiResult(out, S.aiResult); });
+  document.getElementById("ai-go").onclick = async () => {
+    const text = document.getElementById("ai-input").value.trim();
+    const err = document.getElementById("ai-err");
+    if (!S.ctx["상대종류"]) { err.textContent = "무엇과 부딪혔는지 먼저 골라 주세요."; return; }
+    if (!text) { err.textContent = "상황을 먼저 적어 주세요."; return; }
+    err.textContent = "";
+    S.aiText = text; save();
+    out.dataset.fresh = "1";
+    out.innerHTML = `<div class="card"><p class="sub">판례를 찾고 AI가 읽는 중이에요…</p></div>`;
+    try {
+      const r = await api("/api/advice/ai", { text, context: S.ctx });
+      S.aiResult = r; save();
+      await loadEval();
+      showAiResult(out, r);
+    } catch (e) {
+      out.innerHTML = `<div class="warn-box"><div class="title">AI에게 물어볼 수 없어요</div>서버가 켜져 있는지 확인해 주세요. 사고 유형 확인 질문으로도 결과를 볼 수 있어요.<br><span class="why">${esc(e.message.slice(0, 200))}</span></div>`;
+    }
+  };
+  document.getElementById("back").onclick = () => go(S.backTo === "ai" ? "home" : (S.backTo || "home"));
+}
+
+// [2026-11-28] AI가 고른 닮은 실제 판결 (+@). 판결 내용은 판례 데이터 그대로, 닮은 점·다른 점은 AI 의견
+function precedentCard(list) {
+  if (!list.length) return "";
+  return `<div class="card"><h3 style="margin-top:0">비슷한 실제 판결</h3>
+    <p class="sub" style="margin:0 0 8px">AI가 내 상황과 사실관계가 닮은 순서로 고른 판결이에요.</p>
+    ${list.map((j, i) => `<div class="fact"><div class="q">${i + 1}. ${esc([j.court, j.date, j.case_no].filter(Boolean).join(" "))}
+        <span class="chip gray">도표 ${esc(j.chart_no)}</span></div>
+      <div class="effect"><b>${esc(j.result)}</b></div>
+      ${j.similar.length ? `<div style="margin-top:6px"><span class="sub">닮은 점</span> ${j.similar.map(x => `<span class="chip ok">${esc(x)}</span>`).join("")}</div>` : ""}
+      ${j.different.length ? `<div style="margin-top:4px"><span class="sub">다른 점·모르는 점</span> ${j.different.map(x => `<span class="chip gray">${esc(x)}</span>`).join("")}</div>` : ""}
+    </div>`).join("")}
+    <p class="sub" style="margin:4px 0 0">판결 내용은 판례 데이터 그대로예요. 닮은 점·다른 점은 검증되지 않은 AI 의견이고, 내 사고의 비율을 정하는 건 아니에요.</p></div>`;
+}
+
+function showAiResult(out, r) {
+  const ai = r.ai, res = r.ai_result;
+  const byAi = r.mode === "ai";
+  let head;
+  if (!ai) {
+    head = `<h3 style="margin-top:0">어떤 사고인지 판단하지 못했어요</h3>
+      <p class="sub" style="margin:0">적은 글과 비슷한 판례를 찾지 못했어요. 사고 유형 확인 질문으로 확인해 주세요.</p>`;
+  } else if (ai.type_id === "not_accident") {
+    head = `<h3 style="margin-top:0">자동차 사고 이야기가 아닌 것 같아요</h3>
+      <p class="sub" style="margin:0">어디서, 어떻게 부딪혔는지 적어 주세요.</p>`;
+  } else {
+    const conf = CONF[ai.confidence] || CONF.low;
+    const label = res && res.type ? res.type.label : ai.type_label;
+    const differ = res && res.type && ai.type_label && ai.type_id !== res.type.id
+      ? `<p class="sub" style="margin:8px 0 0">AI는 '${esc(ai.type_label)}'라고 했지만, 글에서 뽑은 답으로는 '${esc(res.type.label)}'로 판정돼요.</p>` : "";
+    const guessedType = res && res.decided_by === "ai";
+    head = `<p class="sub" style="margin:0">${byAi ? "AI가 판단한 결과" : "판례 검색 기준 힌트 (AI 없이)"}</p>
+      <h2 style="margin:4px 0 6px">${label ? esc(label) : "유형을 정하기 어려워요"}</h2>
+      <span class="chip ${conf[1]}">${conf[0]}</span>${guessedType ? `<span class="chip warn">AI 추측</span>` : ""}
+      ${guessedType ? `<p class="sub" style="margin:8px 0 0">글에 정보가 모자라 규칙으로 유형을 정하지 못해서, AI가 추측한 유형이에요.</p>` : ""}
+      ${ai.explanation ? `<p style="margin:10px 0 0">${esc(ai.explanation)}</p>` : ""}${differ}`;
+  }
+  const fault = res && res.type ? `<div class="card"><h3 style="margin-top:0">AI 결과의 과실 기준</h3>
+      <p style="margin:0">${esc(res.base || "이 유형의 기본 과실 기준은 아직 정리 중이에요.")}</p>
+      <p class="sub" style="margin:4px 0 0">${esc(res.base_source || "")}</p>
+      ${res.effects.length ? `<h3>해당된 가감 요소</h3>${res.effects.map(e => `<div class="fact"><div class="q">${esc(e.question)}</div><div class="effect">→ ${esc(e.effect)}</div></div>`).join("")}` : ""}
+      ${res.missing.length ? `<h3>글에 없어서 판단하지 못한 것</h3><ul class="plain">${res.missing.map(m => `<li>${esc(m)}</li>`).join("")}</ul>` : ""}
+    </div>` : "";
+  const notAccident = ai && ai.type_id === "not_accident";
+  out.innerHTML = `
+    <div class="card">${head}</div>
+    ${fault}
+    ${res && res.type ? compareCard(handOutcome(), res, "ai") : ""}
+    ${precedentCard(r.precedents || [])}
+    ${r.prefill.length ? (() => { const g = r.prefill.filter(p => p.guessed).length;
+      return `<div class="card"><details ${g ? "open" : ""}><summary><b>AI가 글에서 뽑은 답 ${r.prefill.length}개</b>${g ? ` <span class="chip warn">추측 ${g}개</span>` : ""}</summary>
+      <p class="sub" style="margin:6px 0">글의 어느 부분을 보고 골랐는지 함께 보여줘요. 근거가 글에 없는 답은 'AI 추측'이에요.</p>
+      ${r.prefill.map(p => `<div class="fact"><div class="q">${p.guessed ? `<span class="chip warn">AI 추측</span>` : ""}${esc(p.text)}</div>
+        <div class="effect">→ ${esc(p.label)}</div>${p.quote ? `<div class="ev">근거: “${esc(p.quote)}”</div>` : ""}</div>`).join("")}</details></div>`; })() : ""}
+    ${!notAccident && (r.similar_cases || []).length ? `<div class="card"><h3 style="margin-top:0">근거로 찾은 비슷한 판례</h3>
+      ${r.similar_cases.map(c => `<div style="margin-bottom:6px"><span class="chip">도표 ${esc(c.chart_no)}</span>${esc(c.title)}
+        ${c.score != null ? `<span class="chip gray">비슷한 정도 ${Math.round(c.score * 100)}%</span>` : ""}</div>`).join("")}</div>` : ""}
+    ${(r.warnings || []).length ? `<p class="sub">${r.warnings.map(esc).join("<br>")}</p>` : ""}
+    <p class="sub">${esc(r.disclaimer)}</p>`;
+  bindCompare(out);
+}
+
+/* ======================================================================
    2단계: 합의 체크리스트 (명세 4.9) — 체크 상태는 브라우저에 저장
    ====================================================================== */
 async function renderSettlement() {
@@ -1188,8 +1668,8 @@ function render() {
   homeBtn.classList.toggle("hidden", S.screen === "home" || !S.started);
   const screens = {
     home: renderHome, danger: renderDanger, guide: renderGuide, summary: renderSummary, step: renderStep,
-    result: renderResult, location: renderLocation, evidence: renderEvidence, other: renderOther,
-    report: renderReport, type: renderType, rag: renderRag, settlement: renderSettlement,
+    result: renderResult, location: renderLocation, evidence: renderEvidence, "evidence-item": renderEvidenceItem, other: renderOther,
+    report: renderReport, type: renderType, rag: renderRag, ai: renderAi, settlement: renderSettlement,
   };
   (screens[S.screen] || renderHome)();
 }
@@ -1200,6 +1680,7 @@ function render() {
   catch (e) { app.innerHTML = ""; return showError(e); }
   if (S.screen === "guide" && !S.guide) S.screen = "home";
   render();
+  refreshPhotoCounts().catch(() => {});   // [2026-11-24] 사진 수를 실제 저장된 사진 기준으로 맞춤
 })();
 </script>
 </body>

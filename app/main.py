@@ -4,12 +4,32 @@
 
 FastAPI 진입점
 """
+import os
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
 
-from app.routers import initial_response, advice
+
+
+def _load_dotenv(path: Path = Path(__file__).resolve().parent.parent / ".env") -> None:
+    """[2026-11-28] 프로젝트 폴더의 .env (KEY=VALUE 한 줄씩)를 환경변수로 읽는다. 이미 있는 값은 덮지 않는다.
+    API 키(ANTHROPIC_API_KEY)를 코드에 적지 않으려고 쓴다. .env 는 .gitignore 에 있어서 GitHub 에 안 올라간다."""
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8-sig").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
+_load_dotenv()
+
+from app.routers import initial_response, advice  # noqa: E402  (.env 를 읽은 뒤에 불러온다)
 
 app = FastAPI(
     title="개신프론티어 API",

@@ -199,16 +199,23 @@ class TypeRuleEngine:
         if other and other != OtherPartyType.차.value:
             return {"status": "out_of_scope", "message": self.rules["out_of_scope"].get(other, "")}
 
+        # [2026-11-28] 지금까지 답한 판정 질문 (화면에서 'AI가 채운 답'을 보여주고 바꿀 수 있게)
+        answered_questions = [{"id": q["id"], "code": q.get("code"), "text": q["text"],
+                               "label": self._label(q, answers[q["id"]])}
+                              for q in self.questions if q["id"] in answers]
+
         pending = self.next_questions(answers)
         if pending:
-            return {"status": "asking", "next_question": pending[0], "answered": answers}
+            return {"status": "asking", "next_question": pending[0], "answered": answers,
+                    "answered_questions": answered_questions}
 
         acc_type = self.accident_type(answers)
         if acc_type is None:
             fb = self.rules["fallback"]
             return {"status": "unclassified",
                     "accident_type": {"id": fb["id"], "label": fb["label"]},
-                    "message": fb["message"], "evidence": fb["evidence"]}
+                    "message": fb["message"], "evidence": fb["evidence"],
+                    "answered_questions": answered_questions}
 
         guide = self.fault_guide(acc_type, answers)
         # 위치별 조언: 유형의 position_from 답(없으면 my_position)으로 고른다
@@ -223,6 +230,7 @@ class TypeRuleEngine:
             "position_advice": position_advice,
             "evidence": acc_type["evidence"],
             "ask_insurer": acc_type["ask_insurer"],
+            "answered_questions": answered_questions,
         }
 
 
