@@ -1,15 +1,9 @@
-"""
-정확도 평가: '손으로 질문에 답한 결과' vs 'AI에게 물어보기 결과'. 프로젝트 루트에서:  python scripts/eval_ai.py
-  --no-ai : AI 대신 판례 검색 힌트(키 없을 때 동작)로 같은 비교 (비용 없음)
-AI를 켜면 문장 수만큼 Claude API를 부른다 (20개 ≈ 200원 안팎).
-결과는 data/eval_result.json 에 저장되고, 화면의 비교 카드가 이 숫자를 보여준다.
-"""
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import app.main  # noqa: E402,F401  (.env 의 API 키를 읽는다)
+import app.main  # noqa: E402,F401
 from app.services import ai_eval  # noqa: E402
 
 

@@ -1,9 +1,3 @@
-"""
-동작 확인 테스트 (명세 반영 2026-10-05, 구형 제거·질문 보강 2026-10-17).  실행: 프로젝트 루트에서  python -m unittest -v
-
-RAG(chromadb, sentence-transformers)가 설치되지 않은 환경에서도 돌도록,
-없을 때만 빈 모듈로 대신한다. RAG 호출 자체는 테스트하지 않는다.
-"""
 import sys
 import types
 import unittest
@@ -29,7 +23,6 @@ client = TestClient(app)
 
 
 class _NoRag:
-    """벡터 검색을 일부러 실패시킨다. RAG 패키지·벡터DB가 있는 PC에서도 테스트 결과가 같도록. [2026-10-31]"""
     def __enter__(self):
         from app.services import rag_service as rs
         self.svc = rs.rag_service
@@ -47,7 +40,7 @@ class _NoRag:
 class PageTest(unittest.TestCase):
     def test_pages(self):
         self.assertEqual(client.get("/").status_code, 200)
-        self.assertEqual(client.get("/legacy").status_code, 404)   # 기존 화면 제거
+        self.assertEqual(client.get("/legacy").status_code, 404)
 
     def test_old_endpoints_removed(self):
         self.assertEqual(client.post("/api/initial/required", json={}).status_code, 404)
@@ -70,7 +63,6 @@ class FirstResponseTest(unittest.TestCase):
     def test_step3_warnings_before_meeting(self):
         r = client.post("/api/initial/step", json={"context": {"상대종류": "차"}, "timing": "스텝3시작"}).json()
         self.assertEqual({w["id"] for w in r["하면안되는것"]}, {"admit_fault", "cash_settlement", "sign_on_site"})
-        # 상대 없음이면 3스텝 경고 없음
         r = client.post("/api/initial/step", json={"context": {"상대종류": "없음"}, "timing": "스텝3시작"}).json()
         self.assertEqual(r["하면안되는것"], [])
 
@@ -84,7 +76,6 @@ class FirstResponseTest(unittest.TestCase):
                         json={"context": {"인명피해있음": True}, "field": "인명피해있음"}).json()
         self.assertEqual(r["category"], "인명피해 확인")
         self.assertEqual([w["id"] for w in r["하면안되는것"]], ["move_injured"])
-        # 이미 신고했으면 done 으로 표시
         r = client.post("/api/initial/item", json={"context": {"화재위험있음": True, "신고함": True},
                                                    "field": "화재위험있음"}).json()
         self.assertTrue(next(a for a in r["해야할것"] if a["field"] == "신고함")["done"])
@@ -95,7 +86,6 @@ class FirstResponseTest(unittest.TestCase):
         texts = [a["text"] for a in r["해야할것"]]
         self.assertEqual(sum("119" in t for t in texts), 1)
         self.assertEqual([t["id"] for t in r["위험태그"]], ["fire_risk", "injury", "secondary_risk"])
-        # 화재가 있으면 '부상자 옮기지 마세요'는 숨김
         self.assertNotIn("move_injured", [w["id"] for w in r["하면안되는것"]])
 
     def test_hit_and_run_result(self):
@@ -104,7 +94,7 @@ class FirstResponseTest(unittest.TestCase):
         self.assertIn("hit_and_run", [t["id"] for t in r["위험태그"]])
         missed = [m["field"] for m in r["놓친것"]]
         self.assertIn("도주차량정보기록함", missed)
-        self.assertNotIn("상대인적사항확보함", missed)       # 도주면 인적사항 대신 차량 정보
+        self.assertNotIn("상대인적사항확보함", missed)
         self.assertTrue(any("차량번호" in a for a in r["해야할것"]))
         self.assertFalse(any("인적사항(이름" in a for a in r["해야할것"]))
 
@@ -125,7 +115,6 @@ class FirstResponseTest(unittest.TestCase):
 
 
 def all_paths():
-    """2단계 판정 질문(T1~T12)의 모든 답 조합 (1단계 이어받는 값: 상대=차, 사고 장소는 T1에서 물음)."""
     def walk(answers):
         pending = type_engine.next_questions(answers)
         if not pending:
@@ -138,7 +127,7 @@ def all_paths():
 
 
 PATHS = list(all_paths())
-EXPECTED_PATHS = 109  # 질문을 바꾸면 이 숫자와 CHANGES.md 를 같이 고친다
+EXPECTED_PATHS = 109
 
 
 class TypeEngineTest(unittest.TestCase):
@@ -164,7 +153,6 @@ class TypeEngineTest(unittest.TestCase):
         self.assertEqual(r["accident_type"]["id"], "highway_rear_end")
         self.assertEqual(r["next_fact"]["fact"], "front_was_stopped")
         self.assertIn("병원", r["position_advice"][0])
-        # 기존 사고장소 값이 오면 T1은 묻지 않는다
         r = client.post("/api/advice/type", json={"context": {"상대종류": "차", "사고장소": "고속도로"}}).json()
         self.assertEqual(r["next_question"]["code"], "T3")
 
@@ -178,8 +166,8 @@ class TypeEngineTest(unittest.TestCase):
         self.assertIn("505", guide["base_source"])
         facts = {f["fact"]: f for f in guide["facts"]}
         self.assertEqual(facts["stopped_warning_sign"]["status"], "applies")
-        self.assertIn("줄어들", facts["stopped_warning_sign"]["effect"])   # 원문: 고장표지 설치 시 앞차 -20
-        self.assertNotIn("front_sudden_stop", facts)   # 서 있던 차면 급정지 질문은 숨김
+        self.assertIn("줄어들", facts["stopped_warning_sign"]["effect"])
+        self.assertNotIn("front_sudden_stop", facts)
 
     def test_intersection_entry_order(self):
         ctx = {"상대종류": "차"}
@@ -200,7 +188,7 @@ class TypeEngineTest(unittest.TestCase):
         self.assertEqual(r["next_question"]["code"], "T9")
         r = client.post("/api/advice/type",
                         json={"context": {"상대종류": "차"}, "answers": base | {"both_straight": "no"}}).json()
-        self.assertEqual(r["status"], "unclassified")   # 좌·우회전은 이 유형이 아님
+        self.assertEqual(r["status"], "unclassified")
         r = client.post("/api/advice/type", json={"context": {"상대종류": "차"},
                         "answers": base | {"both_straight": "yes", "road_width": "other"}}).json()
         facts = {f["fact"]: f for f in r["fault_guide"]["facts"]}
@@ -230,7 +218,6 @@ class TypeEngineTest(unittest.TestCase):
         self.assertIn("상대 차 과실이 20%", facts["crossed_center"]["effect"])
 
     def test_opposite_only_on_road(self):
-        """중앙선 없는 도로 유형은 일반 도로(또는 장소 모름)에서만. 교차로·고속도로에서 마주 오던 차는 T7 없이 판정 어려움."""
         ctx = {"상대종류": "차"}
         for place in ("intersection", "highway"):
             answers = {"place": place, "direction": "opposite"}
@@ -238,7 +225,6 @@ class TypeEngineTest(unittest.TestCase):
                 answers["signal"] = "no"
             r = client.post("/api/advice/type", json={"context": ctx, "answers": answers}).json()
             self.assertEqual(r["status"], "unclassified", place)
-            # 예전처럼 중앙선 답을 보내도 이 유형으로 판정되지 않는다
             r = client.post("/api/advice/type", json={"context": ctx, "answers": answers | {"center_line": "no"}}).json()
             self.assertEqual(r["status"], "unclassified", place)
         for place in ("road", "unknown"):
@@ -258,7 +244,7 @@ class TypeEngineTest(unittest.TestCase):
         self.assertIn("블랙박스", r["position_advice"][1])
         self.assertEqual(r["next_fact"]["fact"], "aisle_not_slow")
         self.assertIn("30", r["fault_guide"]["base"])
-        self.assertIn("후진", r["fault_guide"]["base"])        # T11 후진 출차 → 기본 안내 바뀜
+        self.assertIn("후진", r["fault_guide"]["base"])
         self.assertIn("차51-1", r["fault_guide"]["base_source"])
 
     def test_rear_end_chart_41_1_numbers(self):
@@ -271,7 +257,6 @@ class TypeEngineTest(unittest.TestCase):
         self.assertIn("차41-1", r["fault_guide"]["base_source"])
 
     def test_every_type_has_precedent(self):
-        """RAG 유형 필터(rag_category)마다 판례가 최소 1건 있고, 판례의 type_ids 가 실제 유형 id 인지."""
         import json
         from pathlib import Path
         data = json.loads((Path(__file__).resolve().parent.parent / "data" / "precedent_cases.json").read_text(encoding="utf-8"))
@@ -290,7 +275,6 @@ class TypeEngineTest(unittest.TestCase):
         self.assertEqual(r["status"], "unclassified")
 
     def test_advice_survives_rag_failure(self):
-        """벡터 검색이 안 되는 환경에서도 아무 글이나 넣으면 판례와 과실비율이 나온다."""
         with _NoRag():
             r = client.post("/api/advice", json={"situation": "응애", "accident_type": "후방추돌"})
             no_type = client.post("/api/advice", json={"situation": "응애"}).json()
@@ -299,13 +283,11 @@ class TypeEngineTest(unittest.TestCase):
         self.assertEqual(data["search_mode"], "fallback")
         self.assertEqual({c["chart_no"] for c in data["similar_cases"]}, {"505", "차41-1"})
         self.assertTrue(all(c["fault_ratio"] != "-" for c in data["similar_cases"]))
-        self.assertNotIn("advice", data)   # AI 설명 생성은 제거됨 [2026-10-31]
+        self.assertNotIn("advice", data)
         self.assertTrue(data["warnings"])
-        # 유형 없이(메인에서 바로) 물어보면 판례 전체
         self.assertEqual(len(no_type["similar_cases"]), 7)
 
     def test_advice_with_case_summary(self):
-        """판정 답(answers)을 보내면 질문을 비워도 '내 사고 요약'을 만들어 그 유형 판례를 찾는다. [2026-10-31]"""
         answers = {"place": "parking_lot", "parking_situation": "exit_vs_aisle", "parking_role": "aisle",
                    "exit_direction": "backward", "aisle_not_slow": "no", "exit_no_check": "yes"}
         with _NoRag():
@@ -317,7 +299,7 @@ class TypeEngineTest(unittest.TestCase):
         self.assertIn("후진", cs["base"])
         self.assertTrue(any("주차장" in line for line in cs["lines"]))
         self.assertEqual([f["answer"] for f in cs["facts"]], ["아니오", "예"])
-        self.assertEqual([c["chart_no"] for c in data["similar_cases"]], ["차51-1"])   # accident_type 을 안 보내도 요약의 유형으로 거른다
+        self.assertEqual([c["chart_no"] for c in data["similar_cases"]], ["차51-1"])
 
     def test_settlement_checklist(self):
         with_injury = client.post("/api/advice/settlement-checklist", json={"인명피해있음": True}).json()
@@ -326,10 +308,7 @@ class TypeEngineTest(unittest.TestCase):
         self.assertEqual(count(with_injury) - count(without), 3)
 
 
-
 class ChunkTest(unittest.TestCase):
-    """[2026-11-17] 판례를 조각으로 나누기 · 질문 나누기 · 조각 결과를 판례로 묶기 (모델·DB 없이)."""
-
     def setUp(self):
         import json
         from pathlib import Path
@@ -349,7 +328,7 @@ class ChunkTest(unittest.TestCase):
                 self.assertEqual(c["metadata"]["case_id"], case["id"])
                 self.assertEqual(c["metadata"]["accident_type"], case["accident_type"])
                 self.assertTrue(c["id"].startswith(case["id"] + "#"))
-                self.assertLess(len(c["text"]), 250)   # 조각이 다시 길어지지 않게 (대략 128토큰 안쪽)
+                self.assertLess(len(c["text"]), 250)
         all_ids = [c["id"] for case in self.cases for c in self.cc.case_to_chunks(case)]
         self.assertEqual(len(all_ids), len(set(all_ids)))
 
@@ -365,29 +344,27 @@ class ChunkTest(unittest.TestCase):
         hits = [
             {"chunk_id": "A#overview-0", "score": 0.5, "metadata": meta("A", "overview")},
             {"chunk_id": "A#factor-0", "score": 0.8, "metadata": meta("A", "factor", "삼각대 없음")},
-            {"chunk_id": "A#factor-0", "score": 0.6, "metadata": meta("A", "factor", "삼각대 없음")},  # 같은 조각 다른 질문
+            {"chunk_id": "A#factor-0", "score": 0.6, "metadata": meta("A", "factor", "삼각대 없음")},
             {"chunk_id": "B#precedent-0", "score": 0.7, "metadata": meta("B", "precedent", "판례")},
         ]
         g = self.cc.group_by_case(hits)
         self.assertEqual([c["case_id"] for c in g], ["A", "B"])
         self.assertEqual(g[0]["score"], 0.8)
-        self.assertEqual([p["text"] for p in g[0]["points"]], ["삼각대 없음"])   # 개요 조각은 points 에서 제외
+        self.assertEqual([p["text"] for p in g[0]["points"]], ["삼각대 없음"])
 
     def test_points_only_from_specific_sentences_and_close_scores(self):
-        """[2026-11-18] 일반 문장(0번)이 끌어온 요소, 최고점보다 많이 낮은 요소는 '가까운 부분'에서 뺀다."""
         meta = lambda kind, key: {"case_id": "A", "chunk_type": kind, "display": key, "key": key}  # noqa: E731
         hits = [
-            {"chunk_id": "A#factor-0", "score": 0.9, "part": 0, "metadata": meta("factor", "휴대전화")},   # 일반 문장
+            {"chunk_id": "A#factor-0", "score": 0.9, "part": 0, "metadata": meta("factor", "휴대전화")},
             {"chunk_id": "A#factor-0", "score": 0.3, "part": 2, "metadata": meta("factor", "휴대전화")},
             {"chunk_id": "A#factor-1", "score": 0.7, "part": 2, "metadata": meta("factor", "삼각대")},
             {"chunk_id": "A#precedent-0", "score": 0.65, "part": 3, "metadata": meta("precedent", "2013나96")},
         ]
         g = self.cc.group_by_case(hits, point_parts={2, 3})[0]
-        self.assertEqual(g["score"], 0.9)                                   # 판례 점수는 모든 문장 기준
-        self.assertEqual([p["key"] for p in g["points"]], ["삼각대", "2013나96"])   # 휴대전화(0.3)는 0.7-0.1 미만이라 빠짐
+        self.assertEqual(g["score"], 0.9)
+        self.assertEqual([p["key"] for p in g["points"]], ["삼각대", "2013나96"])
 
     def test_card_has_full_case_form(self):
-        """[2026-11-18] 판례 카드는 원본 판례 전체 형태 (상황별 비율, 참고 판례 전체, 법규)."""
         with _NoRag():
             r = client.post("/api/advice", json={"situation": "교차로", "accident_type": "신호없는교차로"}).json()
         c = r["similar_cases"][0]
@@ -403,8 +380,6 @@ if __name__ == "__main__":
 
 
 class AiAskTest(unittest.TestCase):
-    """[2026-11-28] AI에게 물어보기: 적은 글 → 유형 + 판정 질문 답 미리 채우기. 실제 API는 부르지 않는다."""
-
     def setUp(self):
         import os
         from app.services import ai_classifier as ac
@@ -430,7 +405,6 @@ class AiAskTest(unittest.TestCase):
         self.rs.search_similar_cases = search
 
     def test_ai_prefill_and_rule_judges(self):
-        """AI가 준 답 중 잘못된 것은 버리고, 규칙 엔진이 다시 판정한다. 비율 숫자가 든 설명은 지운다."""
         import json
         sent = {}
 
@@ -451,30 +425,27 @@ class AiAskTest(unittest.TestCase):
         d = r.json()
         self.assertEqual(d["mode"], "ai")
         self.assertEqual(d["ai"]["type_label"], "고속도로 후방충돌")
-        self.assertEqual(d["ai"]["explanation"], "")                     # 비율 숫자 → 설명 안 씀
+        self.assertEqual(d["ai"]["explanation"], "")
         self.assertEqual(d["prefill_answers"], {"place": "highway", "direction": "same", "collision": "rear",
                                                 "my_position": "front", "front_was_stopped": "yes"})
-        self.assertEqual(d["rule"]["status"], "classified")                # 규칙 판정
+        self.assertEqual(d["rule"]["status"], "classified")
         self.assertEqual(d["rule"]["type"]["id"], "highway_rear_end")
         self.assertTrue(d["agree"])
         self.assertEqual([c["chart_no"] for c in d["similar_cases"]], ["505"])
-        self.assertIn("도표 505", sent["user"])                            # 검색된 판례가 프롬프트에 들어감 (RAG)
+        self.assertIn("도표 505", sent["user"])
         self.assertIn("other_party=차", sent["user"])
-        # AI 결과 (손 결과와 따로): 유형·기본 과실·해당 가감 요소
         res = d["ai_result"]
         self.assertEqual(res["type"]["id"], "highway_rear_end")
         self.assertEqual(res["decided_by"], "rule")
         self.assertIn("505", res["base_source"])
         self.assertEqual([e["fact"] for e in res["effects"]], ["front_was_stopped"])
         self.assertEqual(res["missing"], [])
-        # 같은 답을 손으로 넣으면 규칙 화면도 같은 기준 (판정에 쓴 답 목록 포함)
         t = client.post("/api/advice/type", json={"context": {"상대종류": "차"}, "answers": d["prefill_answers"]}).json()
         self.assertIn("505", t["fault_guide"]["base_source"])
         self.assertEqual(t["next_fact"]["fact"], "stopped_warning_sign")
         self.assertEqual([q["id"] for q in t["answered_questions"]], ["place", "direction", "collision", "my_position"])
 
     def test_quotes_guess_and_precedents(self):
-        """답마다 근거 문구가 글에 있으면 근거, 없으면 'AI 추측'. 판결은 판례 데이터 그대로, AI가 쓴 비율 문구는 버림."""
         import json
         sent = {}
 
@@ -497,19 +468,29 @@ class AiAskTest(unittest.TestCase):
         pre = {p["id"]: p for p in d["prefill"]}
         self.assertEqual(pre["place"]["quote"], "고속도로 2차로")
         self.assertFalse(pre["place"]["guessed"])
-        self.assertTrue(pre["direction"]["guessed"])          # 근거 없음
-        self.assertTrue(pre["collision"]["guessed"])          # 근거가 글에 없음
-        self.assertFalse(pre["front_was_stopped"]["guessed"])  # 띄어쓰기 달라도 글에 있음
-        self.assertIn("J1: 울산지방법원", sent["user"])         # 실제 판결 후보가 프롬프트에 (RAG)
-        self.assertEqual(len(d["precedents"]), 1)               # 없는 id·중복 버림
+        self.assertTrue(pre["direction"]["guessed"])
+        self.assertTrue(pre["collision"]["guessed"])
+        self.assertFalse(pre["front_was_stopped"]["guessed"])
+        self.assertIn("J1: 울산지방법원", sent["user"])
+        self.assertEqual(len(d["precedents"]), 1)
         j = d["precedents"][0]
         self.assertEqual(j["case_no"], "2013나96")
-        self.assertIn("30%", j["result"])                       # 비율은 데이터 그대로
-        self.assertEqual(j["similar"], ["야간", "고장표지 미설치"])  # AI가 쓴 비율 문구는 버림
+        self.assertIn("30%", j["result"])
+        self.assertEqual(j["similar"], ["야간", "고장표지 미설치"])
         self.assertEqual(j["different"], ["차로 수 모름"])
 
+    def test_missing_base_switch_fact_is_reported(self):
+        import json
+        self.ac.llm = lambda s, u: json.dumps({"type_id": "highway_rear_end", "confidence": "high", "explanation": "후방충돌",
+                                               "answers": {"place": "highway", "direction": "same", "collision": "rear",
+                                                           "my_position": "front"}})
+        self._fake_search("505", 0.8)
+        d = client.post("/api/advice/ai", json={"text": "고속도로에서 뒤차가 받았어요", "context": {"상대종류": "차"}}).json()
+        res = d["ai_result"]
+        self.assertIn("차41-1", res["base_source"])
+        self.assertTrue(any("기본 과실이 달라져요" in m and "서 있었나요" in m for m in res["missing"]))
+
     def test_ai_type_differs_from_rule(self):
-        """AI가 말한 유형과 미리 채운 답으로 규칙이 판정한 유형이 다르면 agree=False."""
         import json
         self.ac.llm = lambda s, u: json.dumps({"type_id": "highway_rear_end", "confidence": "medium", "explanation": "뒤를 받았어요",
                                                "answers": {"place": "road", "direction": "same", "collision": "rear"}})
@@ -519,7 +500,6 @@ class AiAskTest(unittest.TestCase):
         self.assertFalse(d["agree"])
 
     def test_ai_missing_questions_are_asked(self):
-        """글로 알 수 없는 질문은 비워서 규칙 화면이 그 질문만 묻는다."""
         import json
         self.ac.llm = lambda s, u: json.dumps({"type_id": "unclear", "confidence": "low", "explanation": "장소를 모르겠어요",
                                                "answers": {"direction": "same", "collision": "rear"}})
@@ -528,19 +508,16 @@ class AiAskTest(unittest.TestCase):
         self.assertEqual(d["rule"]["status"], "asking")
         self.assertEqual(d["rule"]["next_question"]["id"], "place")
         self.assertIsNone(d["agree"])
-        # 장소를 몰라 규칙으로 유형을 못 정하고 AI도 'unclear' → AI 결과 유형 없음, 모르는 질문 목록
         self.assertIsNone(d["ai_result"]["type"])
         self.assertIn("사고가 난 곳은 어디인가요?", d["ai_result"]["missing"])
 
     def test_without_key_uses_top_case_hint(self):
-        """키가 없으면 1번 판례의 유형 공통 조건만 채운다. 차41-1 은 두 유형이라 장소는 비운다."""
         self._fake_search("차41-1", 0.7)
         d = client.post("/api/advice/ai", json={"text": "앞차를 뒤에서 박았어요", "context": {"상대종류": "차"}}).json()
         self.assertEqual(d["mode"], "search_only")
         self.assertEqual(d["prefill_answers"], {"direction": "same", "collision": "rear"})
         self.assertEqual(d["rule"]["next_question"]["id"], "place")
         self.assertTrue(d["warnings"])
-        # 비슷한 정도가 낮으면 힌트 없음
         self._fake_search("차41-1", 0.1)
         d = client.post("/api/advice/ai", json={"text": "점심 뭐 먹지", "context": {"상대종류": "차"}}).json()
         self.assertIsNone(d["ai"])
@@ -568,8 +545,6 @@ class AiAskTest(unittest.TestCase):
 
 
 class AiEvalTest(unittest.TestCase):
-    """[2026-11-28] 정확도 평가: 판례 검색만(A) vs 판례 검색 + AI(B). 가짜 검색·가짜 AI로 세는 방식만 확인한다."""
-
     def setUp(self):
         import json
         import os
@@ -588,7 +563,7 @@ class AiEvalTest(unittest.TestCase):
             text = " ".join(parts)
             c = next((v for k, v in cases.items() if k in text or text in k), None)
             chart = (c or {}).get("expected_chart") or "차41-1"
-            if c and c["no"] in (2, 6):          # 일부러 틀리게: 2번 → 차41-1, 6번 → 505
+            if c and c["no"] in (2, 6):
                 chart = {2: "차41-1", 6: "505"}[c["no"]]
             card = _case_from_json(by_chart[chart])
             card["score"] = 0.2 if c and c["expected_type"] is None else 0.8
@@ -600,10 +575,10 @@ class AiEvalTest(unittest.TestCase):
             c = cases[text]
             t = c["expected_type"] or "not_accident"
             if c["no"] == 9:
-                t = "road_rear_end"                 # 일부러 틀리게
+                t = "road_rear_end"
             ans = dict(c["manual_answers"])
             if c["no"] == 1:
-                ans["my_position"] = "back"          # 일부러 틀린 답 하나
+                ans["my_position"] = "back"
             return json.dumps({"type_id": t, "confidence": "high", "explanation": "테스트", "answers": ans})
         self.ac.llm = llm
         self.tmp = Path(tempfile.mkdtemp()) / "eval_result.json"
@@ -620,14 +595,13 @@ class AiEvalTest(unittest.TestCase):
         self.assertEqual(s["accident_cases"], 18)
         self.assertEqual(s["ai_used"], 20)
         self.assertEqual(s["filter_ok"], 2)
-        # 가짜 AI는 손 답을 그대로 돌려주되 9번 유형, 1번 my_position 만 틀림
         self.assertEqual(s["ai_type_ok"], 17)
         self.assertEqual(s["wrong_answers"], 1)
         row1 = next(r for r in s["rows"] if r["no"] == 1)
         self.assertEqual(row1["wrong_answers"], {"my_position": {"ai": "back", "hand": "front"}})
-        self.assertTrue(row1["type_ok"] and row1["base_ok"] and row1["effects_ok"])   # 위치는 과실 기준에 영향 없음
+        self.assertTrue(row1["type_ok"] and row1["base_ok"] and row1["effects_ok"])
         row9 = next(r for r in s["rows"] if r["no"] == 9)
-        self.assertTrue(row9["type_ok"])          # AI 의견은 틀려도 뽑은 답으로 규칙이 정하면 맞음
+        self.assertTrue(row9["type_ok"])
         self.assertFalse(row9["ai_type_ok"])
         self.assertEqual(s["type_ok"], 18)
         self.assertEqual(s["effects_ok"], 18)
@@ -637,14 +611,13 @@ class AiEvalTest(unittest.TestCase):
         self.assertEqual(loaded["type_ok"], 18)
 
     def test_wrong_answer_changes_fault(self):
-        """AI가 사실 답을 틀리게 뽑으면 기본 과실·가감 요소가 손 결과와 달라진다."""
         import json
         base = self.ac.llm
 
         def llm(system, user):
             d = json.loads(base(system, user))
             if d["answers"].get("front_was_stopped") == "yes" and d["answers"].get("stopped_warning_sign") == "no":
-                d["answers"]["front_was_stopped"] = "no"      # 1번: 서 있던 차를 못 알아봄 → 505 대신 차41-1
+                d["answers"]["front_was_stopped"] = "no"
             return json.dumps(d)
         self.ac.llm = llm
         s = self.ev.run_eval(use_ai=True)
@@ -658,7 +631,7 @@ class AiEvalTest(unittest.TestCase):
         s = self.ev.run_eval(use_ai=False)
         self.assertEqual(s["ai_used"], 0)
         self.assertEqual(s["method"], "판례 검색 힌트(AI 없이)")
-        self.assertIsNotNone(self.ac.llm)                 # 평가 뒤 원래 함수로 돌려놓음
+        self.assertIsNotNone(self.ac.llm)
         r = client.get("/api/advice/ai/eval")
         self.assertEqual(r.status_code, 200)
         self.assertIn("available", r.json())

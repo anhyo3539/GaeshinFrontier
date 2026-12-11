@@ -1,9 +1,3 @@
-"""
-1단계 '하면 안 되는 것' 규칙 (명세 3.5 / F-06).  [명세 반영 2026-10-05, 신규 파일]
-
-경고는 결과 화면이 아니라 '그 행동을 할 수 있게 되는 순간 직전'에 보여준다.
-그래서 규칙마다 표시 시점을 두고, 안전 안내와 충돌하는 경고는 예외 조건으로 숨긴다.
-"""
 from dataclasses import dataclass
 from typing import Callable, List
 
@@ -14,12 +8,12 @@ from app.domain.enums import DisplayTiming
 @dataclass(frozen=True)
 class 금지규칙:
     id: str
-    조건: Callable[[AccidentContext], bool]            # 이 상황이면 보여줌
-    문구: str                                          # 하면 안 되는 것
-    이유: str                                          # 왜 안 되는지 한 줄 ('왜?' 펼치기)
+    조건: Callable[[AccidentContext], bool]
+    문구: str
+    이유: str
     시점: DisplayTiming
-    예외: Callable[[AccidentContext], bool] = lambda ctx: False   # 참이면 숨김
-    시작화면배너: bool = False                         # 가장 손해가 큰 3가지
+    예외: Callable[[AccidentContext], bool] = lambda ctx: False
+    시작화면배너: bool = False
 
 
 _금지규칙목록: List[금지규칙] = [
@@ -36,7 +30,7 @@ _금지규칙목록: List[금지규칙] = [
         문구="다친 사람을 함부로 옮기지 마세요.",
         이유="척추 손상이 있으면 더 악화될 수 있어요.",
         시점=DisplayTiming.긴급안내,
-        예외=lambda ctx: ctx.화재위험있음,   # 불이 나면 옮기는 게 우선
+        예외=lambda ctx: ctx.화재위험있음,
     ),
     금지규칙(
         id="move_before_photo",
@@ -44,7 +38,7 @@ _금지규칙목록: List[금지규칙] = [
         문구="사진을 찍기 전에는 차를 옮기지 마세요.",
         이유="사고 위치와 충돌 각도를 입증하기 어려워져요.",
         시점=DisplayTiming.스텝2시작,
-        예외=lambda ctx: ctx.이차사고위험 or ctx.화재위험있음,   # 안전 우선
+        예외=lambda ctx: ctx.이차사고위험 or ctx.화재위험있음,
     ),
     금지규칙(
         id="admit_fault",
@@ -92,7 +86,6 @@ def _표시(규칙: 금지규칙) -> dict:
 
 
 def 금지행동찾기(context: AccidentContext, 시점: DisplayTiming) -> List[dict]:
-    """시점이 '결과'면 지금 상황에 해당하는 모든 경고를, 아니면 그 시점의 경고만 돌려준다."""
     return [
         _표시(r)
         for r in _금지규칙목록
@@ -103,11 +96,9 @@ def 금지행동찾기(context: AccidentContext, 시점: DisplayTiming) -> List[
 
 
 def 시작화면배너() -> List[dict]:
-    """시작 화면 '이것만은 하지 마세요' 배너. 상황과 무관하게 항상 보여준다."""
     return [_표시(r) for r in _금지규칙목록 if r.시작화면배너]
 
 
 def 금지행동_id로(context: AccidentContext, ids: List[str]) -> List[dict]:
-    """[피드백 반영] 항목별 안내용. 표시 시점과 관계없이 지정한 경고만, 지금 상황에 맞는 것만 돌려준다."""
     by_id = {r.id: r for r in _금지규칙목록}
     return [_표시(by_id[i]) for i in ids if i in by_id and by_id[i].조건(context) and not by_id[i].예외(context)]

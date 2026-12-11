@@ -1,23 +1,3 @@
-"""
-정확도 평가: '손으로 질문에 답한 결과' vs 'AI에게 물어보기 결과' [2026-11-28]
-실행: python scripts/eval_ai.py  → data/eval_result.json
-화면의 비교 카드가 이 결과로 "AI 결과가 손으로 한 결과와 같았던 비율"을 보여준다 (믿을지는 사용자가 판단).
-
-data/eval_cases.json 의 문장(직접 만든 20개)마다
-  손으로 : manual_answers (그 상황을 겪은 사람이 사고 유형 확인 질문에 누를 답) → 규칙 엔진 결과
-  AI     : 글을 AI에게 물어보기 → AI가 뽑은 답만으로 낸 결과 (ai_classifier.ai_outcome, 화면과 같은 계산)
-두 결과를 비교한다.
-
-지표 (사고 문장 18개 기준. 걸러야 하는 글 2개는 따로)
-  ai_type_ok    : AI가 말한 유형이 정답 유형과 같은가 (AI 의견 자체)
-  type_ok       : AI 결과의 유형이 손 결과와 같은가
-  base_ok       : 기본 과실 기준(도표·상황별 비율)이 같은가
-  effects_ok    : 해당된다고 나온 가감 요소까지 같은가 (= 과실 안내 전체가 같은가)
-  wrong_answers : AI가 손 답과 다르게 뽑은 답 / extra_answers: 글에 없는데 뽑은 답 / missing: 글에 없어 못 정한 질문
-걸러야 하는 글: AI가 7개 유형으로 분류하지 않았으면 맞음
-
---no-ai 로 돌리면 AI 대신 '판례 검색 힌트(키 없을 때 동작)'로 같은 비교를 한다.
-"""
 from __future__ import annotations
 
 import json
@@ -40,7 +20,6 @@ def load_cases() -> list[dict]:
 
 
 def _outcome(answers: dict) -> dict:
-    """규칙 엔진 결과 중 비교할 것: 유형, 기본 과실 기준, 해당된 가감 요소."""
     r = type_engine.evaluate(answers)
     if r["status"] != "classified":
         return {"status": r["status"], "type": (r.get("accident_type") or {}).get("id"), "base": None, "effects": []}
@@ -130,7 +109,6 @@ def save(summary: dict, path: Optional[Path] = None) -> None:
 
 
 def load_summary(path: Optional[Path] = None) -> Optional[dict]:
-    """화면 비교 카드용 요약 (문장별 결과 rows 는 뺀다)."""
     try:
         data = json.loads((path or RESULT_PATH).read_text(encoding="utf-8"))
     except Exception:
