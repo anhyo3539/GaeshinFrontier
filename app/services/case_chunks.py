@@ -2,11 +2,7 @@ import json
 import re
 from typing import Any, Iterable, Optional
 
-CHUNK_TYPE_LABEL = {"overview": "사고 상황", "factor": "가감 요소", "precedent": "참고 판례", "law": "관련 법규"}
-
-
-def _ratio_text(ratio: dict) -> str:
-    return ", ".join(f"{k} {v}%" for k, v in ratio.items())
+CHUNK_TYPE_LABEL = {"overview": "사고 상황", "example": "상황 예시", "factor": "가감 요소", "precedent": "참고 판례", "law": "관련 법규"}
 
 
 def _signed(n: int) -> str:
@@ -34,25 +30,23 @@ def case_to_chunks(case: dict) -> list[dict[str, Any]]:
             "metadata": {**base_meta, "chunk_type": kind, "display": display, "key": key},
         })
 
-    overview = [f"{title}.", case.get("situation", "")]
-    if case.get("base_fault_ratio"):
-        overview.append(f"기본 과실비율 {_ratio_text(case['base_fault_ratio'])}.")
-    for v in case.get("base_variants", []):
-        overview.append(f"{v.get('when', '')}: {_ratio_text(v.get('ratio', {}))}.")
-    add("overview", 0, " ".join(x for x in overview if x), case.get("situation", ""))
+    add("overview", 0, f"{title}. {case.get('situation', '')}", case.get("situation", ""))
+
+    for i, e in enumerate(case.get("examples", [])):
+        add("example", i, e, e)
 
     for i, m in enumerate(case.get("modification_factors", [])):
         effect = f"{m['target']} 과실 {_signed(m['adjust'])}%"
-        add("factor", i, f"{title}. 가감 요소: {m['factor']} → {effect}", f"{m['factor']} → {effect}", m["factor"])
+        add("factor", i, m["factor"], f"{m['factor']} → {effect}", m["factor"])
 
     for i, r in enumerate(case.get("reference_cases", [])):
         head = " ".join(x for x in (r.get("court", ""), r.get("date", ""), r.get("case_no", "")) if x)
-        add("precedent", i, f"{title}. 판례: {r.get('result', '')}", f"{head}: {r.get('result', '')}",
+        add("precedent", i, r.get("result", ""), f"{head}: {r.get('result', '')}",
             r.get("case_no") or r.get("result", ""))
 
     if case.get("related_laws"):
         laws = ", ".join(case["related_laws"])
-        add("law", 0, f"{title}. 관련 법규: {laws}", laws)
+        add("law", 0, laws, laws)
     return chunks
 
 
@@ -70,8 +64,25 @@ def query_parts(summary_lines: Iterable[str], user_text: str = "") -> list[str]:
     return out
 
 
+SITUATION_TYPES = ("overview", "example")
+DETAIL_WEIGHT = 0.2
+KEYWORD_WEIGHT = 0.2
+KEYWORD_FULL_HITS = 2
+
+
+def keyword_scores(text: str, cases: Iterable[dict], full_hits: int = KEYWORD_FULL_HITS) -> dict[str, dict]:
+    body = re.sub(r"\s+", " ", text or "")
+    out: dict[str, dict] = {}
+    for c in cases:
+        found = [k for k in c.get("keywords", []) if k.strip() and (k in body or k.replace(" ", "") in body)]
+        out[c["id"]] = {"score": min(1.0, len(found) / full_hits), "found": found}
+    return out
+
+
 def group_by_case(hits: Iterable[dict], top_k: int = 3, points_per_case: int = 3,
-                  point_parts: Optional[set] = None, point_margin: float = 0.1) -> list[dict]:
+                  point_parts: Optional[set] = None, point_margin: float = 0.1,
+                  detail_weight: float = DETAIL_WEIGHT, keywords: Optional[dict[str, dict]] = None,
+                  keyword_weight: float = KEYWORD_WEIGHT) -> list[dict]:
     best_chunk: dict[str, dict] = {}
     best_point: dict[str, dict] = {}
     for h in hits:
@@ -86,8 +97,15 @@ def group_by_case(hits: Iterable[dict], top_k: int = 3, points_per_case: int = 3
     for h in best_chunk.values():
         m = h["metadata"]
         case_id = m.get("case_id") or h["chunk_id"].split("#")[0]
-        c = cases.setdefault(case_id, {"case_id": case_id, "metadata": m, "score": h["score"], "points": []})
-        c["score"] = max(c["score"], h["score"])
+        c = cases.setdefault(case_id, {"case_id": case_id, "metadata": m, "situation": 0.0, "detail": 0.0,
+                                       "points": []})
+        side = "situation" if m.get("chunk_type") in SITUATION_TYPES else "detail"
+        c[side] = max(c[side], h["score"])
+    for c in cases.values():
+        c["vector"] = (1 - detail_weight) * c["situation"] + detail_weight * c["detail"]
+        kw = (keywords or {}).get(c["case_id"], {"score": 0.0, "found": []})
+        c["keyword"], c["keywords_found"] = kw["score"], kw["found"]
+        c["score"] = (1 - keyword_weight) * c["vector"] + keyword_weight * c["keyword"] if keywords else c["vector"]
     for h in best_point.values():
         m = h["metadata"]
         case_id = m.get("case_id") or h["chunk_id"].split("#")[0]

@@ -322,6 +322,7 @@ class ChunkTest(unittest.TestCase):
             chunks = self.cc.case_to_chunks(case)
             kinds = [c["metadata"]["chunk_type"] for c in chunks]
             self.assertEqual(kinds.count("overview"), 1)
+            self.assertEqual(kinds.count("example"), len(case.get("examples", [])))
             self.assertEqual(kinds.count("factor"), len(case.get("modification_factors", [])))
             self.assertEqual(kinds.count("precedent"), len(case.get("reference_cases", [])))
             for c in chunks:
@@ -349,8 +350,38 @@ class ChunkTest(unittest.TestCase):
         ]
         g = self.cc.group_by_case(hits)
         self.assertEqual([c["case_id"] for c in g], ["A", "B"])
-        self.assertEqual(g[0]["score"], 0.8)
+        self.assertAlmostEqual(g[0]["score"], 0.8 * 0.5 + 0.2 * 0.8)
+        self.assertAlmostEqual(g[1]["score"], 0.2 * 0.7)
         self.assertEqual([p["text"] for p in g[0]["points"]], ["삼각대 없음"])
+
+    def test_situation_beats_many_generic_details(self):
+        meta = lambda case, kind: {"case_id": case, "chunk_type": kind, "display": kind}  # noqa: E731
+        hits = [
+            {"chunk_id": "A#example-0", "score": 0.75, "metadata": meta("A", "example")},
+            {"chunk_id": "A#factor-0", "score": 0.6, "metadata": meta("A", "factor")},
+            {"chunk_id": "B#overview-0", "score": 0.65, "metadata": meta("B", "overview")},
+            {"chunk_id": "B#factor-0", "score": 0.8, "metadata": meta("B", "factor")},
+            {"chunk_id": "B#factor-1", "score": 0.79, "metadata": meta("B", "factor")},
+        ]
+        g = self.cc.group_by_case(hits)
+        self.assertEqual([c["case_id"] for c in g], ["A", "B"])
+
+    def test_keywords_break_style_ties(self):
+        cases = [{"id": "A", "keywords": ["끼어", "깜빡이"]}, {"id": "B", "keywords": ["교차로"]}]
+        kw = self.cc.keyword_scores("옆차 깜빡이 없이 끼어듦", cases)
+        self.assertEqual(kw["A"]["score"], 1.0)
+        self.assertEqual(kw["B"]["score"], 0.0)
+        self.assertEqual(self.cc.keyword_scores("옆차가 왔어요", [{"id": "C", "keywords": ["옆 차"]}])["C"]["score"], 0.5)
+        self.assertEqual(self.cc.keyword_scores("골목에서 서로", [{"id": "D", "keywords": ["서서"]}])["D"]["score"], 0.0)
+        meta = lambda case: {"case_id": case, "chunk_type": "example", "display": ""}  # noqa: E731
+        hits = [{"chunk_id": "A#example-0", "score": 0.63, "metadata": meta("A")},
+                {"chunk_id": "B#example-0", "score": 0.66, "metadata": meta("B")}]
+        self.assertEqual([c["case_id"] for c in self.cc.group_by_case(hits)], ["B", "A"])
+        self.assertEqual([c["case_id"] for c in self.cc.group_by_case(hits, keywords=kw)], ["A", "B"])
+
+    def test_every_case_has_keywords(self):
+        for case in self.cases:
+            self.assertTrue(case.get("keywords"), case["id"])
 
     def test_points_only_from_specific_sentences_and_close_scores(self):
         meta = lambda kind, key: {"case_id": "A", "chunk_type": kind, "display": key, "key": key}  # noqa: E731
@@ -361,7 +392,7 @@ class ChunkTest(unittest.TestCase):
             {"chunk_id": "A#precedent-0", "score": 0.65, "part": 3, "metadata": meta("precedent", "2013나96")},
         ]
         g = self.cc.group_by_case(hits, point_parts={2, 3})[0]
-        self.assertEqual(g["score"], 0.9)
+        self.assertAlmostEqual(g["score"], 0.2 * 0.9)
         self.assertEqual([p["key"] for p in g["points"]], ["삼각대", "2013나96"])
 
     def test_card_has_full_case_form(self):

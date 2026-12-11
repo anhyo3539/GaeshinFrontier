@@ -5,7 +5,7 @@ from typing import Optional
 import chromadb
 from sentence_transformers import SentenceTransformer
 
-from app.services.case_chunks import group_by_case, query_parts
+from app.services.case_chunks import group_by_case, keyword_scores, query_parts
 
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -102,7 +102,7 @@ class RagService:
             warnings.append("예전 방식 벡터DB예요(조각 없음, L2 거리). `python scripts/build_index.py`를 다시 실행해 주세요.")
 
         embeddings = self.embedding_model.encode(parts, normalize_embeddings=True).tolist()
-        n = max(1, min(col.count(), top_k * 8))
+        n = max(1, col.count())
         results = None
         if accident_type:
             try:
@@ -121,8 +121,9 @@ class RagService:
                              "score": (1 - dist) if cosine else -dist})
 
         originals = _load_cases()
+        keywords = keyword_scores(" ".join(parts), originals.values())
         cases, missing = [], []
-        for g in group_by_case(hits, top_k=top_k, point_parts=point_parts):
+        for g in group_by_case(hits, top_k=top_k, point_parts=point_parts, keywords=keywords):
             src = originals.get(g["case_id"])
             if src is None:
                 missing.append(g["case_id"])
@@ -130,6 +131,8 @@ class RagService:
             card = _case_from_json(src)
             card["score"] = round(g["score"], 4) if cosine else None
             card["matched_points"] = g["points"] if cosine else []
+            card["vector_score"] = round(g["vector"], 4) if cosine else None
+            card["keywords_found"] = g["keywords_found"]
             cases.append(card)
         if missing:
             warnings.append(f"벡터DB에만 있고 판례 파일에는 없는 판례가 있어요({', '.join(missing)}). "
