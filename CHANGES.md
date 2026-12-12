@@ -594,5 +594,38 @@ uvicorn app.main:app --reload
 
 다음 할 일
 1. (끝) R단계 검색 점검과 개선
-2. G단계 흔들림 줄이기: 같은 질문을 여러 번(예: 3번) 보내고 질문 칸마다 다수결, 모두 같으면 확실, 2:1이면 확신 낮음 표시 (Self-Consistency). 먼저 `python scripts/eval_ai.py`로 고치기 전 점수를 기록해 둘 것.
+2. (끝) G단계 흔들림 줄이기 → 아래 'AI 다수결' 참고. 효과가 없어 기본값 1번(사용 안 함)
 3. 프론트 정리(확실/확신 낮음 표시) + 데모
+
+---
+
+## AI 다수결 (Self-Consistency, 2026-12-12)
+
+같은 프롬프트를 AI에게 여러 번 동시에 보내고 결과를 다수결로 합친다. 횟수는 `.env`의 `AI_SAMPLES` (기본 1 = 다수결 안 함, 최대 5).
+
+- `ai_classifier.read_run`: AI 답 하나를 정리 (유형, 질문 칸 답, 인용, 판결 비교)
+- `ai_classifier.vote_runs`: 여러 답을 합침
+  - 사고 유형: 과반수가 고른 유형, 과반수가 없으면 `unclear`
+  - 질문 칸: 칸마다 과반수 값. "답 안 함"도 한 표로 센다. 과반수가 없거나 과반수가 "답 안 함"이면 비워 두고 손으로 답하게 한다
+  - 실제 판결 비교: 과반수 답에 나온 판결만
+  - 확신: 유형과 모든 칸이 만장일치면 high, 유형만 만장일치면 medium, 그 외 low
+  - `split`: 의견이 갈린 칸 목록, `answer_votes`: 칸마다 같은 답을 한 횟수
+- 3번 중 일부가 실패해도 받은 답만으로 다수결하고 경고를 남긴다. 전부 실패하면 예전처럼 판례 검색 힌트로 넘어간다
+- 화면용 `prefill` 항목에 `votes`, `samples` 추가 (화면 표시는 3번째 작업에서)
+
+측정 도구
+- `scripts/check_stability.py [--samples N] [--repeat R] [문장 번호...]`: 같은 글을 R번(기본 5) 돌려 결과(유형, 기본 과실, 가감 요소)가 몇 번 같은지 센다. 기본 문장 1, 2, 5, 9, 13. 결과 `data/stability_sN.json`
+- `scripts/eval_ai.py --samples N`: 횟수를 바꿔 정확도 평가. 의견이 갈린 유형/칸 수도 출력. 결과 `data/eval_result_sN.json` (+ 화면용 `eval_result.json`)
+
+측정 순서
+```
+python scripts/check_stability.py --samples 1
+python scripts/check_stability.py --samples 3
+python scripts/eval_ai.py --samples 1
+python scripts/eval_ai.py --samples 3
+```
+
+측정 결과와 결정 (2026-12-12)
+- check_stability.py (문장 1, 2, 5, 9, 13 × 5번): 1번 호출 25/25, 3번 다수결 24/25 → 차이 없음. 프롬프트 개선으로 흔들림이 이미 거의 없었음
+- 다른 1번(문장 2)은 질문 문구 문제였음: `stopped_by_prior_accident` 문구를 "앞차가 그 전에 다른 사고를 당해 어쩔 수 없이 서 있었나요?" → "앞에서 먼저 난 사고를 보고 어쩔 수 없이 멈춰 서 있었나요?"로 도표 505 원문("선행사고를 보고 주정차")에 맞춤. `eval_cases.json` 2번 정답에 `stopped_by_prior_accident: yes` 추가
+- 토큰 3배에 효과가 없어 기본값을 1번으로 바꿈 (`DEFAULT_SAMPLES = 1`). 다시 켜려면 `.env`에 `AI_SAMPLES=3`

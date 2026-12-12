@@ -31,7 +31,8 @@
     "direction": "same",
     "collision": "rear",
     "my_position": "front",
-    "front_was_stopped": "yes"
+    "front_was_stopped": "yes",
+    "stopped_by_prior_accident": "yes"
    }
   },
   {

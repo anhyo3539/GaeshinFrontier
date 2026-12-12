@@ -4,6 +4,8 @@ import json
 import logging
 import os
 import re
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Optional
 
 from app.domain.accident_context import AccidentContext
@@ -13,6 +15,8 @@ log = logging.getLogger("uvicorn.error")
 
 ANTHROPIC_MODEL = os.environ.get("ANTHROPIC_MODEL", "claude-haiku-4-5")
 HINT_MIN_SCORE = float(os.environ.get("AI_HINT_MIN_SCORE", "0.4"))
+DEFAULT_SAMPLES = 1
+MAX_SAMPLES = 5
 DISCLAIMER = "AI가 적은 글만 보고 판단한 참고 결과예요. 실제 과실비율은 보험사·분쟁심의위원회·법원 판단에 따라 달라져요."
 
 _RATIO_RE = re.compile(r"\d+\s*(?::|대)\s*\d+|\d+\s*%|\d+\s*퍼센트|과실\s*\d+")
@@ -224,10 +228,102 @@ def ai_outcome(answers: dict[str, str], ai_type_id: Optional[str] = None) -> dic
     }
 
 
+def read_run(data: dict, text: str, judgments: dict[str, dict]) -> dict:
+    type_id = str(data.get("type_id") or "")
+    acc = type_engine.type_by_id(type_id)
+    tid = acc["id"] if acc else (type_id if type_id in ("unclear", "not_accident") else "unclear")
+    answers = clean_answers(data.get("answers"))
+    quotes = answer_quotes(data.get("answers"), text, answers)
+    if tid == "not_accident":
+        answers, quotes = {}, {}
+    return {
+        "type_id": tid,
+        "confidence": data.get("confidence") if data.get("confidence") in ("high", "medium", "low") else "low",
+        "explanation": strip_ratio(data.get("explanation")),
+        "answers": answers,
+        "quotes": quotes,
+        "precedents": [] if tid == "not_accident" else match_precedents(data.get("precedents"), judgments),
+    }
+
+
+def vote_runs(runs: list[dict]) -> dict:
+    n = len(runs)
+    need = n // 2 + 1
+    top_type, type_votes = Counter(r["type_id"] for r in runs).most_common(1)[0]
+    type_id = top_type if type_votes >= need else "unclear"
+
+    keys = sorted({k for r in runs for k in r["answers"]})
+    answers: dict[str, str] = {}
+    quotes: dict[str, str] = {}
+    votes: dict[str, int] = {}
+    if type_id != "not_accident":
+        for k in keys:
+            value, count = Counter(r["answers"].get(k) for r in runs).most_common(1)[0]
+            if value is None or count < need:
+                continue
+            answers[k], votes[k] = value, count
+            q = next((r["quotes"][k] for r in runs if r["answers"].get(k) == value and k in r["quotes"]), None)
+            if q:
+                quotes[k] = q
+    split = [k for k in keys if votes.get(k, 0) < n]
+
+    seen: dict[str, dict] = {}
+    count: Counter = Counter()
+    for r in runs:
+        for p in r["precedents"]:
+            count[p["case_no"] or p["result"]] += 1
+            seen.setdefault(p["case_no"] or p["result"], p)
+    precedents = [p for key, p in seen.items() if count[key] >= need][:3] if type_id != "not_accident" else []
+
+    if n == 1:
+        confidence = runs[0]["confidence"]
+    elif type_votes == n and not split:
+        confidence = "high"
+    elif type_votes == n:
+        confidence = "medium"
+    else:
+        confidence = "low"
+    explanation = next((r["explanation"] for r in runs if r["type_id"] == type_id), "")
+    acc = type_engine.type_by_id(type_id)
+    return {
+        "type_id": type_id,
+        "type_label": acc["label"] if acc else None,
+        "confidence": confidence,
+        "explanation": explanation,
+        "answers": answers,
+        "quotes": quotes,
+        "samples": n,
+        "type_votes": type_votes,
+        "answer_votes": votes,
+        "split": split,
+        "precedents": precedents,
+    }
+
+
 class AiClassifier:
     def __init__(self):
         self.llm: Optional[Callable[[str, str], str]] = None
         self._client = None
+        self.samples: Optional[int] = None
+
+    def sample_count(self) -> int:
+        try:
+            n = int(self.samples or os.environ.get("AI_SAMPLES", DEFAULT_SAMPLES))
+        except ValueError:
+            n = DEFAULT_SAMPLES
+        return max(1, min(MAX_SAMPLES, n))
+
+    def _ask_many(self, system: str, user: str, n: int) -> tuple[list[str], list[Exception]]:
+        call = self.llm or self._call_claude
+        raws: list[str] = []
+        errors: list[Exception] = []
+        with ThreadPoolExecutor(max_workers=n) as pool:
+            for f in [pool.submit(call, system, user) for _ in range(n)]:
+                try:
+                    raws.append(f.result())
+                except Exception as e:
+                    errors.append(e)
+        return raws, errors
 
     def _call_claude(self, system: str, user: str) -> str:
         if not os.environ.get("ANTHROPIC_API_KEY"):
@@ -261,24 +357,22 @@ class AiClassifier:
         judgments = precedent_candidates(cards)
         if self.ai_available():
             try:
-                raw = (self.llm or self._call_claude)(SYSTEM_PROMPT, build_user_prompt(text, carried, cards, judgments))
-                data = parse_json(raw)
-                log.info("AI 응답: type=%s, 답 %d개, 판결 %d개", data.get("type_id"),
-                         len(data.get("answers") or {}), len(data.get("precedents") or []))
-                type_id = str(data.get("type_id") or "")
-                acc = type_engine.type_by_id(type_id)
-                ai = {
-                    "type_id": acc["id"] if acc else (type_id if type_id in ("unclear", "not_accident") else "unclear"),
-                    "type_label": acc["label"] if acc else None,
-                    "confidence": data.get("confidence") if data.get("confidence") in ("high", "medium", "low") else "low",
-                    "explanation": strip_ratio(data.get("explanation")),
-                    "answers": clean_answers(data.get("answers")),
-                }
-                ai["quotes"] = answer_quotes(data.get("answers"), text, ai["answers"])
-                if ai["type_id"] == "not_accident":
-                    ai["answers"], ai["quotes"] = {}, {}
-                else:
-                    precedents = match_precedents(data.get("precedents"), judgments)
+                n = self.sample_count()
+                raws, errors = self._ask_many(SYSTEM_PROMPT, build_user_prompt(text, carried, cards, judgments), n)
+                runs = []
+                for raw in raws:
+                    try:
+                        runs.append(read_run(parse_json(raw), text, judgments))
+                    except Exception as e:
+                        errors.append(e)
+                if not runs:
+                    raise errors[0]
+                if errors:
+                    warnings.append(f"AI에게 {n}번 물어서 {len(runs)}번만 답을 받았어요")
+                ai = vote_runs(runs)
+                precedents = ai.pop("precedents")
+                log.info("AI 응답 %d/%d번: type=%s (%d표), 답 %d개, 갈린 칸 %d개", len(runs), n, ai["type_id"],
+                         ai["type_votes"], len(ai["answers"]), len(ai["split"]))
                 mode = "ai"
             except Exception as e:
                 log.warning("AI 호출 실패: %s: %s", type(e).__name__, str(e)[:300])
@@ -314,7 +408,9 @@ class AiClassifier:
             {"id": k, "kind": catalog[k]["kind"], "text": catalog[k]["text"],
              "value": v, "label": type_engine._label(catalog[k], v),
              "quote": (ai or {}).get("quotes", {}).get(k),
-             "guessed": k not in (ai or {}).get("quotes", {})}
+             "guessed": k not in (ai or {}).get("quotes", {}),
+             "votes": (ai or {}).get("answer_votes", {}).get(k),
+             "samples": (ai or {}).get("samples")}
             for k, v in prefill.items() if k in kept
         ]
         result = ai_outcome(answers, ai["type_id"] if ai else None) if ai and ai["type_id"] != "not_accident" else None

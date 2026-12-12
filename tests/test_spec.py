@@ -575,6 +575,80 @@ class AiAskTest(unittest.TestCase):
         self.assertEqual(d["prefill_answers"], {})
 
 
+class VoteTest(unittest.TestCase):
+    def setUp(self):
+        from app.services import ai_classifier as ac
+        self.m = ac
+
+    def run_(self, t, answers, quotes=None, precedents=None):
+        return {"type_id": t, "confidence": "high", "explanation": t, "answers": answers,
+                "quotes": quotes or {}, "precedents": precedents or []}
+
+    def test_majority_per_field(self):
+        p1 = {"case_no": "2013나1", "result": "r1"}
+        p2 = {"case_no": "2013나2", "result": "r2"}
+        runs = [
+            self.run_("highway_rear_end", {"place": "highway", "front_was_stopped": "yes"},
+                      {"front_was_stopped": "서 있었는데"}, [p1, p2]),
+            self.run_("highway_rear_end", {"place": "highway", "front_was_stopped": "yes"}, {}, [p1]),
+            self.run_("road_rear_end", {"place": "highway"}, {}, [p2, p1]),
+        ]
+        v = self.m.vote_runs(runs)
+        self.assertEqual(v["type_id"], "highway_rear_end")
+        self.assertEqual(v["type_votes"], 2)
+        self.assertEqual(v["answers"], {"place": "highway", "front_was_stopped": "yes"})
+        self.assertEqual(v["answer_votes"], {"place": 3, "front_was_stopped": 2})
+        self.assertEqual(v["quotes"], {"front_was_stopped": "서 있었는데"})
+        self.assertEqual(v["split"], ["front_was_stopped"])
+        self.assertEqual(v["confidence"], "low")
+        self.assertEqual([p["case_no"] for p in v["precedents"]], ["2013나1", "2013나2"])
+
+    def test_no_majority_leaves_blank(self):
+        runs = [self.run_("highway_rear_end", {"my_position": "front"}),
+                self.run_("road_rear_end", {"my_position": "back"}),
+                self.run_("lane_change", {})]
+        v = self.m.vote_runs(runs)
+        self.assertEqual(v["type_id"], "unclear")
+        self.assertEqual(v["answers"], {})
+        self.assertEqual(v["split"], ["my_position"])
+
+    def test_omission_counts_as_a_vote(self):
+        runs = [self.run_("road_rear_end", {"front_sudden_stop": "yes"}),
+                self.run_("road_rear_end", {}), self.run_("road_rear_end", {})]
+        v = self.m.vote_runs(runs)
+        self.assertEqual(v["answers"], {})
+        self.assertEqual(v["confidence"], "medium")
+
+    def test_unanimous_is_high(self):
+        runs = [self.run_("lane_change", {"place": "road"}) for _ in range(3)]
+        self.assertEqual(self.m.vote_runs(runs)["confidence"], "high")
+
+    def test_classifier_asks_n_times(self):
+        import json
+        import os
+        from app.services.ai_classifier import ai_classifier
+        calls = []
+
+        def llm(system, user):
+            calls.append(1)
+            return json.dumps({"type_id": "highway_rear_end", "confidence": "high", "explanation": "x",
+                               "answers": {"place": "highway"}})
+        old_env = os.environ.pop("AI_SAMPLES", None)
+        ai_classifier.llm = llm
+        try:
+            self.assertEqual(ai_classifier.sample_count(), 1)
+            ai_classifier.samples = 2
+            raws, errors = ai_classifier._ask_many("s", "u", ai_classifier.sample_count())
+            self.assertEqual((len(raws), len(errors), len(calls)), (2, 0, 2))
+            ai_classifier.samples = 99
+            self.assertEqual(ai_classifier.sample_count(), 5)
+        finally:
+            ai_classifier.llm = None
+            ai_classifier.samples = None
+            if old_env is not None:
+                os.environ["AI_SAMPLES"] = old_env
+
+
 class AiEvalTest(unittest.TestCase):
     def setUp(self):
         import json

@@ -48,6 +48,7 @@ def run_eval(use_ai: bool = True, progress: Optional[Callable[[str], None]] = No
             prefill = r["prefill_answers"]
             row = {"no": c["no"], "text": c["text"], "expected_type": exp_type,
                    "mode": r["mode"], "ai_type": ai.get("type_id"), "confidence": ai.get("confidence"),
+                   "samples": ai.get("samples"), "type_votes": ai.get("type_votes"), "split": ai.get("split", []),
                    "error": None if used_ai or not use_ai else "; ".join(r["warnings"])[:200]}
 
             if exp_type is None:
@@ -89,6 +90,9 @@ def run_eval(use_ai: bool = True, progress: Optional[Callable[[str], None]] = No
         "measured_at": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "method": "AI" if use_ai else "판례 검색 힌트(AI 없이)",
         "model": ac.ANTHROPIC_MODEL if use_ai else None,
+        "samples": clf.sample_count() if use_ai else None,
+        "type_split": sum(1 for x in rows if x["mode"] == "ai" and x["type_votes"] != x["samples"]),
+        "split_answers": sum(len(x["split"]) for x in rows if x["mode"] == "ai"),
         "accident_cases": n,
         "ai_used": sum(1 for x in rows if x["mode"] == "ai"),
         "ai_type_ok": sum(x["ai_type_ok"] for x in acc),

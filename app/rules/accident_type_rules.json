@@ -399,7 +399,7 @@
           },
           {
             "fact": "stopped_by_prior_accident",
-            "text": "앞차가 그 전에 다른 사고를 당해 어쩔 수 없이 서 있었나요?",
+            "text": "앞에서 먼저 난 사고를 보고 어쩔 수 없이 멈춰 서 있었나요?",
             "options": "yn_unknown",
             "effects": {
               "yes": "서 있던 앞차 과실이 10% 줄어들 수 있어요"
